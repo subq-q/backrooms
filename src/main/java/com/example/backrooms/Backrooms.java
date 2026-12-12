@@ -62,7 +62,7 @@ public class Backrooms implements ModInitializer {
                                                     ctx.getSource().sendSuccess(() -> Component.literal(
                                                             "Поворот " + type + " = " + steps + " (только новые чанки)"), false);
                                                     return 1;
-                                                })))))));
+                                                }))))));
 
         // "Noclip": задыхаясь в стене в обычном мире, можно провалиться в Закулисье
         ServerTickEvents.END_SERVER_TICK.register(server -> {
