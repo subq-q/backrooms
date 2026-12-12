@@ -1,11 +1,14 @@
 package com.example.backrooms;
 
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -39,7 +42,27 @@ public class Backrooms implements ModInitializer {
                         .then(Commands.literal("leave").executes(ctx -> {
                             leave(ctx.getSource().getPlayerOrException());
                             return 1;
-                        }))));
+                        }))
+                        // /backrooms rot <straight|inner|outer> <0-3> : поворот плинтусов для НОВЫХ чанков
+                        .then(Commands.literal("rot")
+                                .then(Commands.argument("type", StringArgumentType.word())
+                                        .then(Commands.argument("steps", IntegerArgumentType.integer(0, 3))
+                                                .executes(ctx -> {
+                                                    String type = StringArgumentType.getString(ctx, "type");
+                                                    int steps = IntegerArgumentType.getInteger(ctx, "steps");
+                                                    switch (type) {
+                                                        case "straight" -> LevelZeroGenerator.straightRot = steps;
+                                                        case "inner" -> LevelZeroGenerator.innerRot = steps;
+                                                        case "outer" -> LevelZeroGenerator.outerRot = steps;
+                                                        default -> {
+                                                            ctx.getSource().sendFailure(Component.literal("Тип: straight, inner или outer"));
+                                                            return 0;
+                                                        }
+                                                    }
+                                                    ctx.getSource().sendSuccess(() -> Component.literal(
+                                                            "Поворот " + type + " = " + steps + " (только новые чанки)"), false);
+                                                    return 1;
+                                                })))))));
 
         // "Noclip": задыхаясь в стене в обычном мире, можно провалиться в Закулисье
         ServerTickEvents.END_SERVER_TICK.register(server -> {

@@ -31,7 +31,8 @@ public class ModBlocks {
 
     private static Block register(String name, int light, SoundType sound, float strength) {
         Block block = new Block(BlockBehaviour.Properties.of()
-                .strength(strength).sound(sound).lightLevel(state -> light));
+                .strength(strength).sound(sound).lightLevel(state -> light)
+                .emissiveRendering((state, level, pos) -> light > 0));
         Registry.register(BuiltInRegistries.BLOCK, Backrooms.id(name), block);
         Registry.register(BuiltInRegistries.ITEM, Backrooms.id(name), new BlockItem(block, new Item.Properties()));
         ALL.add(block);

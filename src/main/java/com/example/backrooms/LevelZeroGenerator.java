@@ -39,15 +39,16 @@ public class LevelZeroGenerator extends ChunkGenerator {
     private static final int CEILING_Y = FLOOR_Y + 5; // 4 блока воздуха между полом и потолком
 
     // ---- Настройки поворота плинтусов Aesthetic Edges (0..3 шага по 90 градусов) ----
-    private static final int STRAIGHT_ROT = 0;
-    private static final int INNER_ROT = 0;
-    private static final int OUTER_ROT = 0;
+    public static volatile int straightRot = 1;
+    public static volatile int innerRot = 0;
+    public static volatile int outerRot = 0;
 
     private static final int REGION = 48; // размер зоны; кратен 3, 6, 8 и 12
 
     // типы зон
-    private static final int NORMAL = 0, CORRIDORS = 1, TIGHT = 2, HALL = 3, ROOMS = 4;
-    private static final int[] CELL = {6, 6, 3, 8, 12}; // размер клетки лабиринта в зоне
+    private static final int NORMAL = 0, CORRIDORS = 1, TIGHT = 2, HALL = 3, ROOMS = 4, NARROW = 5;
+    private static final int[] CELL = {6, 6, 3, 8, 12, 4}; // размер клетки лабиринта в зоне
+    private static final int NONE = -10;
 
     public LevelZeroGenerator(BiomeSource biomeSource) {
         super(biomeSource);
@@ -67,28 +68,43 @@ public class LevelZeroGenerator extends ChunkGenerator {
 
     private static int zone(RandomState state, int x, int z) {
         int v = random(state, "zone", Math.floorDiv(x, REGION), Math.floorDiv(z, REGION)).nextInt(100);
-        if (v < 45) return NORMAL;
-        if (v < 60) return CORRIDORS;
-        if (v < 75) return TIGHT;
-        if (v < 85) return HALL;
-        return ROOMS;
+        if (v < 28) return NORMAL;
+        if (v < 38) return CORRIDORS;
+        if (v < 63) return TIGHT;     // проходы по 2 блока
+        if (v < 70) return HALL;
+        if (v < 80) return ROOMS;
+        return NARROW;                // проходы по 3 блока
     }
 
-    /** Степень повреждений 0..1 для области 24x24 (у стен и пола независимо). */
-    private static float damage(RandomState state, String salt, int x, int z) {
-        RandomSource r = random(state, salt, Math.floorDiv(x, 24), Math.floorDiv(z, 24));
-        float v = r.nextFloat();
-        if (v < 0.10f) return 1.0f;                 // совсем убитый участок
-        if (v < 0.35f) return 0.5f + r.nextFloat() * 0.3f;
-        return r.nextFloat() * 0.25f;
+    /**
+     * Круглое пятно: 0 вне пятна и до 1 в центре. Центры лежат в клетках cell x cell,
+     * радиус не больше cell, поэтому достаточно проверить 9 соседних клеток.
+     */
+    private static float blob(RandomState state, String salt, int cell, float presence,
+                              int rMin, int rMax, int x, int z) {
+        int cx = Math.floorDiv(x, cell), cz = Math.floorDiv(z, cell);
+        float best = 0;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                int gx = cx + dx, gz = cz + dz;
+                RandomSource r = random(state, salt, gx, gz);
+                if (r.nextFloat() >= presence) continue;
+                int centerX = gx * cell + r.nextInt(cell), centerZ = gz * cell + r.nextInt(cell);
+                int radius = rMin + r.nextInt(rMax - rMin + 1);
+                double dist = Math.sqrt((double) (x - centerX) * (x - centerX) + (double) (z - centerZ) * (z - centerZ));
+                best = Math.max(best, (float) (1.0 - dist / radius));
+            }
+        }
+        return best;
     }
 
+    /** d = степень разрушения из blob(): вне зоны почти всё чистое, внутри зоны сильно повреждено. */
     private static Block pick(RandomSource r, Block clean, Block[] worn, Block[] damaged, float d) {
         float f = r.nextFloat();
-        float pDamaged = d * d * 0.75f;
-        float pWorn = 0.06f + d * 0.5f;
+        if (d <= 0) return f < 0.01f ? worn[r.nextInt(worn.length)] : clean;
+        float pDamaged = Math.min(1f, d * 1.6f) * 0.8f;
         if (f < pDamaged) return damaged[r.nextInt(damaged.length)];
-        if (f < pDamaged + pWorn) return worn[r.nextInt(worn.length)];
+        if (f < pDamaged + 0.3f) return worn[r.nextInt(worn.length)];
         return clean;
     }
 
@@ -105,7 +121,7 @@ public class LevelZeroGenerator extends ChunkGenerator {
                 boolean alongX = random(state, "axis", Math.floorDiv(cx * cell, REGION),
                         Math.floorDiv(cz * cell, REGION)).nextBoolean();
                 boolean side = r.nextFloat() < 0.93f;   // длинные стены вдоль коридора
-                boolean cross = r.nextFloat() < 0.03f;  // редкая поперечная стена с проёмом
+                boolean cross = r.nextFloat() < 0.08f;  // редкая поперечная стена с проёмом
                 int door = 1 + r.nextInt(3);
                 return alongX ? new Walls(cross, side, cross ? door : -1, -1)
                               : new Walls(side, cross, -1, cross ? door : -1);
@@ -132,20 +148,51 @@ public class LevelZeroGenerator extends ChunkGenerator {
         return wall && (door < 0 || (pos != door && pos != door + 1)); // проём шириной 2
     }
 
-    private static boolean isWall(RandomState state, int x, int z) {
-        // Вдоль границ зон часть стен убираем, чтобы зоны не оказывались запертыми
-        int bx = Math.floorMod(x, REGION), bz = Math.floorMod(z, REGION);
-        if (bx < 2 || bx >= REGION - 2 || bz < 2 || bz >= REGION - 2) {
-            if (random(state, "edge", Math.floorDiv(x, 8), Math.floorDiv(z, 8)).nextFloat() < 0.6f) return false;
+    /** Двери кольцевой стены зала: [запад1, запад2, север1, север2, восток1, восток2, юг1, юг2], NONE = нет. */
+    private static int[] hallDoors(RandomState state, int rx, int rz) {
+        RandomSource r = random(state, "halldoor", rx, rz);
+        float[] chance = {0.6f, 0.6f, 0.35f, 0.35f};
+        int[] doors = new int[8];
+        boolean any = false;
+        for (int i = 0; i < 4; i++) {
+            boolean has = r.nextFloat() < chance[i];
+            doors[2 * i] = has ? 2 + r.nextInt(42) : NONE;
+            doors[2 * i + 1] = has && r.nextFloat() < 0.25f ? 2 + r.nextInt(42) : NONE;
+            any |= has;
         }
+        if (!any) doors[0] = 2 + r.nextInt(42);
+        return doors;
+    }
+
+    /** Зал обнесён стеной по границе зоны с 1-2 дверями шириной 2; двери соседних залов почти никогда не совпадают. */
+    private static boolean hallWall(RandomState state, int x, int z, int bx, int bz) {
+        boolean west = bx == 0, east = bx == REGION - 1, north = bz == 0, south = bz == REGION - 1;
+        if ((west || east) && (north || south)) return true; // углы
+        if (west || east || north || south) {
+            int[] d = hallDoors(state, Math.floorDiv(x, REGION), Math.floorDiv(z, REGION));
+            int i = west ? 0 : north ? 2 : east ? 4 : 6;
+            int pos = (west || east) ? bz : bx;
+            return !(pos == d[i] || pos == d[i] + 1 || pos == d[i + 1] || pos == d[i + 1] + 1);
+        }
+        // колонны 2x2, у стены оставляем свободную дорожку
+        int cx = Math.floorDiv(x, 8), cz = Math.floorDiv(z, 8);
+        int lx = Math.floorMod(x, 8), lz = Math.floorMod(z, 8);
+        return bx >= 3 && bx < REGION - 3 && bz >= 3 && bz < REGION - 3
+                && lx < 2 && lz < 2 && random(state, "pillar", cx, cz).nextFloat() < 0.85f;
+    }
+
+    private static boolean isWall(RandomState state, int x, int z) {
         int zone = zone(state, x, z);
+        int bx = Math.floorMod(x, REGION), bz = Math.floorMod(z, REGION);
+        if (zone == HALL) return hallWall(state, x, z, bx, bz);
+
+        // У границ зон изредка убираем стены, чтобы зоны не оказывались запертыми
+        if (bx < 2 || bx >= REGION - 2 || bz < 2 || bz >= REGION - 2) {
+            if (random(state, "edge", Math.floorDiv(x, 8), Math.floorDiv(z, 8)).nextFloat() < 0.25f) return false;
+        }
         int cell = CELL[zone];
         int cx = Math.floorDiv(x, cell), cz = Math.floorDiv(z, cell);
         int lx = Math.floorMod(x, cell), lz = Math.floorMod(z, cell);
-
-        if (zone == HALL) { // зал с колоннами 2x2
-            return lx < 2 && lz < 2 && random(state, "pillar", cx, cz).nextFloat() < 0.85f;
-        }
         if (lx != 0 && lz != 0) return false;
         Walls here = walls(state, zone, cx, cz);
         if (lx == 0 && lz == 0) { // угловой столб
@@ -192,17 +239,17 @@ public class LevelZeroGenerator extends ChunkGenerator {
 
         if (count == 1) { // прямая стена
             Direction wall = n ? Direction.NORTH : s ? Direction.SOUTH : w ? Direction.WEST : Direction.EAST;
-            return board("baseboard_oak", rotate(wall.getOpposite(), STRAIGHT_ROT));
+            return board("baseboard_oak", rotate(wall.getOpposite(), straightRot));
         }
         if (count == 2 && (n || s) && (w || e)) { // внутренний угол
-            return board("baseboard_inner_oak", rotate(QUADRANT[quadrant(e, s)], INNER_ROT));
+            return board("baseboard_inner_oak", rotate(QUADRANT[quadrant(e, s)], innerRot));
         }
         if (count == 0) { // внешний угол: стена только по диагонали
             boolean ne = isWall(state, x + 1, z - 1), se = isWall(state, x + 1, z + 1);
             boolean sw = isWall(state, x - 1, z + 1), nw = isWall(state, x - 1, z - 1);
             int diagonals = (ne ? 1 : 0) + (se ? 1 : 0) + (sw ? 1 : 0) + (nw ? 1 : 0);
             if (diagonals == 1) {
-                return board("baseboard_outer_oak", rotate(QUADRANT[quadrant(ne || se, se || sw)], OUTER_ROT));
+                return board("baseboard_outer_oak", rotate(QUADRANT[quadrant(ne || se, se || sw)], outerRot));
             }
         }
         return null;
@@ -217,12 +264,12 @@ public class LevelZeroGenerator extends ChunkGenerator {
         boolean wall = isWall(state, x, z);
 
         col[FLOOR_Y - 1] = Blocks.BEDROCK.defaultBlockState();
-        float floorDamage = damage(state, "floordmg", x, z);
+        float floorDamage = blob(state, "floordecay", 64, 0.40f, 8, 20, x, z);
         col[FLOOR_Y] = pick(r, ModBlocks.CARPET_CLEAN, ModBlocks.CARPET_WORN, ModBlocks.CARPET_DAMAGED, floorDamage)
                 .defaultBlockState();
 
         if (wall) {
-            float wallDamage = damage(state, "walldmg", x, z);
+            float wallDamage = blob(state, "walldecay", 64, 0.40f, 8, 20, x, z);
             for (int y = FLOOR_Y + 1; y < CEILING_Y; y++) {
                 col[y] = pick(r, ModBlocks.WALL_CLEAN, ModBlocks.WALL_WORN, ModBlocks.WALL_DAMAGED, wallDamage)
                         .defaultBlockState();
@@ -236,8 +283,11 @@ public class LevelZeroGenerator extends ChunkGenerator {
         col[CEILING_Y] = ModBlocks.CEILING_TILE.defaultBlockState();
         int lx = Math.floorMod(x, 6), lz = Math.floorMod(z, 6);
         if ((lx == 2 || lx == 3) && (lz == 2 || lz == 3)) {
+            // зона полной темноты: внутри пятна не горит ни одна лампа, у края остаётся пара горящих
+            int lampX = Math.floorDiv(x, 6) * 6 + 3, lampZ = Math.floorDiv(z, 6) * 6 + 3;
+            float black = blob(state, "blackout", 80, 0.30f, 10, 28, lampX, lampZ);
             float v = random(state, "dark", Math.floorDiv(x, 40), Math.floorDiv(z, 40)).nextFloat();
-            float off = v < 0.12f ? 0.97f : v < 0.30f ? 0.35f : 0.03f;
+            float off = black > 0.12f ? 1.0f : black > 0 ? 0.7f : v < 0.25f ? 0.35f : 0.03f;
             boolean broken = random(state, "lamp", Math.floorDiv(x, 6), Math.floorDiv(z, 6)).nextFloat() < off;
             col[CEILING_Y] = (broken ? ModBlocks.LAMP_OFF : ModBlocks.LAMP_ON).defaultBlockState();
         }
