@@ -15,6 +15,7 @@ import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -39,7 +40,7 @@ public class LevelZeroGenerator extends ChunkGenerator {
     private static final int CEILING_Y = FLOOR_Y + 5; // 4 блока воздуха между полом и потолком
 
     // ---- Настройки поворота плинтусов Aesthetic Edges (0..3 шага по 90 градусов) ----
-    public static volatile int straightRot = 1;
+    public static volatile int straightRot = 2;
     public static volatile int innerRot = 0;
     public static volatile int outerRot = 0;
 
@@ -290,6 +291,10 @@ public class LevelZeroGenerator extends ChunkGenerator {
             float off = black > 0.12f ? 1.0f : black > 0 ? 0.7f : v < 0.25f ? 0.35f : 0.03f;
             boolean broken = random(state, "lamp", Math.floorDiv(x, 6), Math.floorDiv(z, 6)).nextFloat() < off;
             col[CEILING_Y] = (broken ? ModBlocks.LAMP_OFF : ModBlocks.LAMP_ON).defaultBlockState();
+            // под горящей лампой ставим невидимый блок света уровня 15
+            if (!broken && col[CEILING_Y - 1].isAir()) {
+                col[CEILING_Y - 1] = Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 15);
+            }
         }
         col[CEILING_Y + 1] = Blocks.BEDROCK.defaultBlockState();
         return col;
