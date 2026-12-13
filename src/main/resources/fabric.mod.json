@@ -8,6 +8,9 @@
   "entrypoints": {
     "main": [
       "com.example.backrooms.Backrooms"
+    ],
+    "client": [
+      "com.example.backrooms.BackroomsClient"
     ]
   },
   "depends": {

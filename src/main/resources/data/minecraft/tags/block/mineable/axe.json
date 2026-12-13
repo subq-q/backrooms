@@ -1,13 +1,5 @@
 {
   "values": [
-    "backrooms:wallpaper_clean",
-    "backrooms:wallpaper_worn_1",
-    "backrooms:wallpaper_worn_2",
-    "backrooms:wallpaper_worn_3",
-    "backrooms:wallpaper_worn_4",
-    "backrooms:wallpaper_damaged_1",
-    "backrooms:wallpaper_damaged_2",
-    "backrooms:wallpaper_damaged_3",
-    "backrooms:wallpaper_damaged_4"
+    "backrooms:wallpaper_clean"
   ]
 }

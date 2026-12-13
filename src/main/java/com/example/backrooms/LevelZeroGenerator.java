@@ -84,7 +84,7 @@ public class LevelZeroGenerator extends ChunkGenerator {
     private static float blob(RandomState state, String salt, int cell, float presence,
                               int rMin, int rMax, int x, int z) {
         int cx = Math.floorDiv(x, cell), cz = Math.floorDiv(z, cell);
-        float best = 0;
+        float best = -1f;
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 int gx = cx + dx, gz = cz + dz;
@@ -99,14 +99,9 @@ public class LevelZeroGenerator extends ChunkGenerator {
         return best;
     }
 
-    /** d = степень разрушения из blob(): вне зоны почти всё чистое, внутри зоны сильно повреждено. */
-    private static Block pick(RandomSource r, Block clean, Block[] worn, Block[] damaged, float d) {
-        float f = r.nextFloat();
-        if (d <= 0) return f < 0.01f ? worn[r.nextInt(worn.length)] : clean;
-        float pDamaged = Math.min(1f, d * 1.6f) * 0.8f;
-        if (f < pDamaged) return damaged[r.nextInt(damaged.length)];
-        if (f < pDamaged + 0.3f) return worn[r.nextInt(worn.length)];
-        return clean;
+    /** Стадия износа 0..3 по значению пятна: 0 = чисто, 3 = центр зоны. */
+    private static int stageOf(float f) {
+        return f > 0.62f ? 3 : f > 0.30f ? 2 : f > 0.02f ? 1 : 0;
     }
 
     // ------------------------------------------------------------------ стены
@@ -258,38 +253,125 @@ public class LevelZeroGenerator extends ChunkGenerator {
 
     // ------------------------------------------------------------------ колонка блоков
 
+    // ------------------------------------------------------------------ износ пола и стен
+
+    private static final Direction[] HORIZONTALS = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+
+    private static int floorStage(RandomState state, int x, int z) {
+        float f = blob(state, "floordecay", 64, 0.40f, 8, 20, x, z);
+        if (f < -0.3f) return 0;
+        f += (random(state, "fjit", x, z).nextFloat() - 0.5f) * 0.2f;
+        return stageOf(f);
+    }
+
+    private static BlockState floorBlock(RandomState state, int x, int z) {
+        int s = floorStage(state, x, z);
+        if (s == 0) return ModBlocks.CARPET_CLEAN.defaultBlockState();
+        // край затухает со стороны, где сосед изношен слабее (или не изношен вовсе)
+        return ModBlocks.CARPET_DECAY[s - 1].defaultBlockState()
+                .setValue(FloorDecayBlock.NORTH, floorStage(state, x, z - 1) < s)
+                .setValue(FloorDecayBlock.SOUTH, floorStage(state, x, z + 1) < s)
+                .setValue(FloorDecayBlock.WEST, floorStage(state, x - 1, z) < s)
+                .setValue(FloorDecayBlock.EAST, floorStage(state, x + 1, z) < s);
+    }
+
+    /** Пятно износа на одной стороне стены: вдоль стены радиус 5..14, по высоте 2..3.5 блока. */
+    private static float wallField(RandomState state, Direction face, int u, int perp, int y) {
+        int cell = 40;
+        int cu = Math.floorDiv(u, cell);
+        int line = perp * 4 + face.get2DDataValue();
+        float best = -1f;
+        for (int d = -1; d <= 1; d++) {
+            RandomSource r = random(state, "walldecay", cu + d, line);
+            if (r.nextFloat() >= 0.30f) continue;
+            int centerU = (cu + d) * cell + r.nextInt(cell);
+            float radU = 5 + r.nextInt(10);
+            float centerY = FLOOR_Y + 2.5f + r.nextFloat() * 1.5f;
+            float radY = 2.0f + r.nextFloat() * 1.5f;
+            double du = (u - centerU) / radU, dy = (y - centerY) / radY;
+            best = Math.max(best, (float) (1.0 - Math.sqrt(du * du + dy * dy)));
+        }
+        return best;
+    }
+
+    private static Direction firstWallDir(RandomState state, int x, int z) {
+        for (Direction d : HORIZONTALS) {
+            if (isWall(state, x + d.getStepX(), z + d.getStepZ())) return d;
+        }
+        return null;
+    }
+
+    private static boolean lampSpot(int x, int z) {
+        int lx = Math.floorMod(x, 6), lz = Math.floorMod(z, 6);
+        return (lx == 2 || lx == 3) && (lz == 2 || lz == 3);
+    }
+
+    /** Зона полной темноты, тёмные участки и случайные перегоревшие лампы. */
+    private static boolean lampBroken(RandomState state, int x, int z) {
+        int lampX = Math.floorDiv(x, 6) * 6 + 3, lampZ = Math.floorDiv(z, 6) * 6 + 3;
+        float black = blob(state, "blackout", 80, 0.30f, 10, 28, lampX, lampZ);
+        float v = random(state, "dark", Math.floorDiv(x, 40), Math.floorDiv(z, 40)).nextFloat();
+        float off = black > 0.12f ? 1.0f : black > 0 ? 0.7f : v < 0.25f ? 0.35f : 0.03f;
+        return random(state, "lamp", Math.floorDiv(x, 6), Math.floorDiv(z, 6)).nextFloat() < off;
+    }
+
+    private static boolean hasLightBlock(RandomState state, int x, int z) {
+        return lampSpot(x, z) && !lampBroken(state, x, z);
+    }
+
+    /** Стадия износа панели на стене в клетке (x,y,z), обращённой к face. 0 = панели там нет. */
+    private static int wallDecalStage(RandomState state, int x, int y, int z, Direction face) {
+        if (y < FLOOR_Y + 2 || y > CEILING_Y - 1) return 0;   // нижний ряд занят плинтусом
+        if (isWall(state, x, z)) return 0;
+        if (firstWallDir(state, x, z) != face.getOpposite()) return 0;
+        if (y == CEILING_Y - 1 && hasLightBlock(state, x, z)) return 0; // там блок света
+        boolean alongX = face == Direction.NORTH || face == Direction.SOUTH;
+        float f = wallField(state, face, alongX ? x : z, alongX ? z : x, y);
+        if (f < -0.3f) return 0;
+        f += (random(state, "wjit", x + y * 7919, z).nextFloat() - 0.5f) * 0.2f;
+        return stageOf(f);
+    }
+
+    private static BlockState wallDecal(RandomState state, int x, int y, int z, Direction face) {
+        int s = wallDecalStage(state, x, y, z, face);
+        if (s == 0) return null;
+        Direction left = face.getClockWise(), right = face.getCounterClockWise();
+        return ModBlocks.WALL_DECAY[s - 1].defaultBlockState()
+                .setValue(WallDecalBlock.FACING, face)
+                .setValue(WallDecalBlock.TOP, wallDecalStage(state, x, y + 1, z, face) < s)
+                .setValue(WallDecalBlock.BOTTOM, wallDecalStage(state, x, y - 1, z, face) < s)
+                .setValue(WallDecalBlock.LEFT, wallDecalStage(state, x + left.getStepX(), y, z + left.getStepZ(), face) < s)
+                .setValue(WallDecalBlock.RIGHT, wallDecalStage(state, x + right.getStepX(), y, z + right.getStepZ(), face) < s);
+    }
+
+    // ------------------------------------------------------------------ колонка блоков
+
     private BlockState[] column(RandomState state, int x, int z) {
         BlockState[] col = new BlockState[CEILING_Y + 2];
         Arrays.fill(col, Blocks.AIR.defaultBlockState());
-        RandomSource r = random(state, "decor", x, z);
         boolean wall = isWall(state, x, z);
 
         col[FLOOR_Y - 1] = Blocks.BEDROCK.defaultBlockState();
-        float floorDamage = blob(state, "floordecay", 64, 0.40f, 8, 20, x, z);
-        col[FLOOR_Y] = pick(r, ModBlocks.CARPET_CLEAN, ModBlocks.CARPET_WORN, ModBlocks.CARPET_DAMAGED, floorDamage)
-                .defaultBlockState();
+        col[FLOOR_Y] = floorBlock(state, x, z);
 
         if (wall) {
-            float wallDamage = blob(state, "walldecay", 64, 0.40f, 8, 20, x, z);
-            for (int y = FLOOR_Y + 1; y < CEILING_Y; y++) {
-                col[y] = pick(r, ModBlocks.WALL_CLEAN, ModBlocks.WALL_WORN, ModBlocks.WALL_DAMAGED, wallDamage)
-                        .defaultBlockState();
-            }
+            for (int y = FLOOR_Y + 1; y < CEILING_Y; y++) col[y] = ModBlocks.WALL_CLEAN.defaultBlockState();
         } else {
             BlockState board = baseboard(state, x, z);
             if (board != null) col[FLOOR_Y + 1] = board;
+            Direction wallDir = firstWallDir(state, x, z);
+            if (wallDir != null) {
+                for (int y = FLOOR_Y + 2; y < CEILING_Y; y++) {
+                    BlockState decal = wallDecal(state, x, y, z, wallDir.getOpposite());
+                    if (decal != null) col[y] = decal;
+                }
+            }
         }
 
-        // потолок: панели 2x2 раз в 6 блоков, в тёмных зонах большинство не работает
+        // потолок: панели 2x2 раз в 6 блоков
         col[CEILING_Y] = ModBlocks.CEILING_TILE.defaultBlockState();
-        int lx = Math.floorMod(x, 6), lz = Math.floorMod(z, 6);
-        if ((lx == 2 || lx == 3) && (lz == 2 || lz == 3)) {
-            // зона полной темноты: внутри пятна не горит ни одна лампа, у края остаётся пара горящих
-            int lampX = Math.floorDiv(x, 6) * 6 + 3, lampZ = Math.floorDiv(z, 6) * 6 + 3;
-            float black = blob(state, "blackout", 80, 0.30f, 10, 28, lampX, lampZ);
-            float v = random(state, "dark", Math.floorDiv(x, 40), Math.floorDiv(z, 40)).nextFloat();
-            float off = black > 0.12f ? 1.0f : black > 0 ? 0.7f : v < 0.25f ? 0.35f : 0.03f;
-            boolean broken = random(state, "lamp", Math.floorDiv(x, 6), Math.floorDiv(z, 6)).nextFloat() < off;
+        if (lampSpot(x, z)) {
+            boolean broken = lampBroken(state, x, z);
             col[CEILING_Y] = (broken ? ModBlocks.LAMP_OFF : ModBlocks.LAMP_ON).defaultBlockState();
             // под горящей лампой ставим невидимый блок света уровня 15
             if (!broken && col[CEILING_Y - 1].isAir()) {
