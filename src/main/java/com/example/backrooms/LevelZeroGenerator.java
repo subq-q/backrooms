@@ -185,6 +185,7 @@ public class LevelZeroGenerator extends ChunkGenerator {
             return Math.floorMod(x, 9) < 3 && Math.floorMod(z, 9) < 3
                     && random(state, "pil9", Math.floorDiv(x, 9), Math.floorDiv(z, 9)).nextFloat() < 0.92f;
         }
+        if (holeField(state, x, z) > 0.10f) return false;   // зал с ямами: стен нет
         int zone = zone(state, x, z);
         int bx = Math.floorMod(x, REGION), bz = Math.floorMod(z, REGION);
         if (zone == HALL) return hallWall(state, x, z, bx, bz);
@@ -402,12 +403,12 @@ public class LevelZeroGenerator extends ChunkGenerator {
 
     /** Поля колонн: редкие огромные залы с решёткой колонн. */
     private static float pillarField(RandomState state, int x, int z) {
-        return blob(state, "pillarfield", 192, 0.10f, 34, 64, x, z);
+        return blob(state, "pillarfield", 192, 0.18f, 34, 64, x, z);
     }
 
     /** Арочные зоны: бледные стены с арочными окнами и глубоким ковром. */
     private static boolean archZone(RandomState state, int x, int z) {
-        return blob(state, "arch", 96, 0.20f, 14, 30, x, z) > 0.05f;
+        return blob(state, "arch", 96, 0.30f, 16, 34, x, z) > 0.05f;
     }
 
     /** Красная комната: центр и радиус ядра. */
@@ -422,7 +423,7 @@ public class LevelZeroGenerator extends ChunkGenerator {
             for (int dz = -1; dz <= 1; dz++) {
                 int gx = cx + dx, gz = cz + dz;
                 RandomSource r = random(state, "redroom", gx, gz);
-                if (r.nextFloat() >= 0.10f) continue;
+                if (r.nextFloat() >= 0.14f) continue;
                 int centerX = gx * cell + r.nextInt(cell), centerZ = gz * cell + r.nextInt(cell);
                 int radius = 12 + r.nextInt(9);
                 double dist = Math.sqrt((double) (x - centerX) * (x - centerX) + (double) (z - centerZ) * (z - centerZ));
@@ -433,12 +434,47 @@ public class LevelZeroGenerator extends ChunkGenerator {
         return best;
     }
 
+    private static boolean matches(RandomState state, String type, int x, int z) {
+        switch (type) {
+            case "arch": return redLevel(state, x, z) == 0 && blob(state, "arch", 96, 0.30f, 16, 34, x, z) > 0.25f;
+            case "pillars": return pillarField(state, x, z) > 0.3f;
+            case "holes": return holeField(state, x, z) > 0.3f;
+            case "red": {
+                Red red = redRoomAt(state, x, z);
+                return red != null && Math.hypot(x - red.cx(), z - red.cz()) < red.r() * 0.7;
+            }
+            default: return false;
+        }
+    }
+
+    /** Ближайшее место заданного типа по квадратным кольцам вокруг точки, или null. */
+    public static int[] locate(RandomState state, String type, int px, int pz, int maxR) {
+        for (int r = 0; r <= maxR; r += 8) {
+            for (int d = -r; d <= r; d += 8) {
+                if (matches(state, type, px + d, pz - r)) return new int[]{px + d, pz - r};
+                if (r > 0) {
+                    if (matches(state, type, px + d, pz + r)) return new int[]{px + d, pz + r};
+                    if (d != -r && d != r) {
+                        if (matches(state, type, px - r, pz + d)) return new int[]{px - r, pz + d};
+                        if (matches(state, type, px + r, pz + d)) return new int[]{px + r, pz + d};
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
     /** 0 = нет, 1 = кольцо предупреждения (липкий ковёр, облезающие обои), 2 = ядро красной комнаты. */
     private static int redLevel(RandomState state, int x, int z) {
         Red red = redRoomAt(state, x, z);
         if (red == null) return 0;
         double dist = Math.sqrt((double) (x - red.cx()) * (x - red.cx()) + (double) (z - red.cz()) * (z - red.cz()));
         return dist <= red.r() ? 2 : 1;
+    }
+
+    /** Пустые залы с решёткой ям. */
+    private static float holeField(RandomState state, int x, int z) {
+        return blob(state, "holes", 96, 0.22f, 10, 20, x, z);
     }
 
     private static boolean holeLattice(int x, int z) {
@@ -448,7 +484,7 @@ public class LevelZeroGenerator extends ChunkGenerator {
     /** Ямы 2x2 с шагом 5, группами; яма есть, только если вокруг неё нет стен. */
     private static boolean isHole(RandomState state, int x, int z) {
         if (!holeLattice(x, z)) return false;
-        if (blob(state, "holes", 96, 0.16f, 8, 18, x, z) <= 0f) return false;
+        if (holeField(state, x, z) <= 0.10f) return false;
         int ox = x - Math.floorMod(x, 5), oz = z - Math.floorMod(z, 5);
         for (int dx = -1; dx <= 2; dx++) {
             for (int dz = -1; dz <= 2; dz++) {

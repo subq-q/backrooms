@@ -5,7 +5,13 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.network.chat.Component;
@@ -23,6 +29,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -53,6 +60,12 @@ public class Backrooms implements ModInitializer {
                             leave(ctx.getSource().getPlayerOrException());
                             return 1;
                         }))
+                        .then(Commands.literal("locate")
+                                .then(Commands.argument("type", StringArgumentType.word())
+                                        .suggests((c, b) -> SharedSuggestionProvider.suggest(List.of("arch", "pillars", "holes", "red"), b))
+                                        .executes(ctx -> locate(ctx.getSource(), StringArgumentType.getString(ctx, "type"), false))
+                                        .then(Commands.literal("tp")
+                                                .executes(ctx -> locate(ctx.getSource(), StringArgumentType.getString(ctx, "type"), true)))))
                         // /backrooms rot <straight|inner|outer> <0-3> : поворот плинтусов для НОВЫХ чанков
                         .then(Commands.literal("rot")
                                 .then(Commands.argument("type", StringArgumentType.word())
@@ -121,6 +134,54 @@ public class Backrooms implements ModInitializer {
                     level.getChunk((tx + ox) >> 4, (tz + oz) >> 4);
                     BlockPos p = new BlockPos(tx + ox, y, tz + oz);
                     if (free(level, p)) {
+                        player.teleportTo(level, p.getX() + 0.5, y, p.getZ() + 0.5, player.getYRot(), player.getXRot());
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    /** /backrooms locate arch|pillars|holes|red [tp]: ближайшее такое место в радиусе 3000 блоков. */
+    private static int locate(CommandSourceStack source, String type, boolean tp) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        ServerLevel level = source.getServer().getLevel(LEVEL_0);
+        if (level == null) {
+            source.sendFailure(Component.literal("Level 0 is not loaded"));
+            return 0;
+        }
+        if (!List.of("arch", "pillars", "holes", "red").contains(type)) {
+            source.sendFailure(Component.literal("Types: arch, pillars, holes, red"));
+            return 0;
+        }
+        boolean inside = player.level().dimension() == LEVEL_0;
+        int px = inside ? player.getBlockX() : 0, pz = inside ? player.getBlockZ() : 0;
+        int[] p = LevelZeroGenerator.locate(level.getChunkSource().randomState(), type, px, pz, 3000);
+        if (p == null) {
+            source.sendFailure(Component.literal("Nothing found within 3000 blocks of " + px + ", " + pz));
+            return 0;
+        }
+        int dist = (int) Math.hypot(p[0] - px, p[1] - pz);
+        if (tp) {
+            teleportNear(player, level, p[0], p[1]);
+            source.sendSuccess(() -> Component.literal("Teleported to " + type + " at " + p[0] + ", " + p[1]), false);
+            return 1;
+        }
+        Component link = Component.literal("[teleport]").withStyle(Style.EMPTY.withColor(ChatFormatting.AQUA)
+                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/backrooms locate " + type + " tp")));
+        source.sendSuccess(() -> Component.literal(type + ": x=" + p[0] + " z=" + p[1] + " (" + dist + " blocks) ").append(link), false);
+        return 1;
+    }
+
+    private static void teleportNear(ServerPlayer player, ServerLevel level, int tx, int tz) {
+        int y = LevelZeroGenerator.FLOOR_Y + 1;
+        for (int r = 0; r <= 24; r++) {
+            for (int ox = -r; ox <= r; ox++) {
+                for (int oz = -r; oz <= r; oz++) {
+                    if (Math.max(Math.abs(ox), Math.abs(oz)) != r) continue;
+                    level.getChunk((tx + ox) >> 4, (tz + oz) >> 4);
+                    BlockPos p = new BlockPos(tx + ox, y, tz + oz);
+                    if (free(level, p) && free(level, p.east()) && free(level, p.south())) {
                         player.teleportTo(level, p.getX() + 0.5, y, p.getZ() + 0.5, player.getYRot(), player.getXRot());
                         return;
                     }
