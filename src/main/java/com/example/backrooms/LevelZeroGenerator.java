@@ -278,19 +278,27 @@ public class LevelZeroGenerator extends ChunkGenerator {
         return new float[]{best, bestV};
     }
 
-    /** Износ пола: стадия * 8 + вариант; 0 = чисто. */
+    /** Зона заражения: редкие большие пятна (реже зон темноты). Износ существует только внутри. Возвращает 0..1. */
+    private static float infection(RandomState state, int x, int z) {
+        float inf = blob(state, "infect", 128, 0.18f, 16, 36, x, z);
+        return inf <= 0f ? 0f : Math.min(1f, 0.35f + inf * 1.5f);
+    }
+
+    /** Износ пола: стадия * 8 + вариант; 0 = чисто. Вариант случаен для каждого блока. */
     private static int floorInfo(RandomState state, int x, int z) {
-        float[] b = blobV(state, "floordecay", 64, 0.20f, 8, 20, x, z);
+        float inf = infection(state, x, z);
+        if (inf <= 0f) return 0;
+        float[] b = blobV(state, "floordecay", 24, 0.55f, 3, 8, x, z);
         if (b[0] < -0.3f) return 0;
-        float f = b[0] + (random(state, "fjit", x, z).nextFloat() - 0.5f) * 0.12f;
+        float f = (b[0] + (random(state, "fjit", x, z).nextFloat() - 0.5f) * 0.12f) * inf;
         int st = stageOf(f);
-        return st == 0 ? 0 : st * 8 + (int) b[1];
+        return st == 0 ? 0 : st * 8 + random(state, "fvar", x, z).nextInt(5);
     }
 
     /** Край затухает, если сосед изношен слабее или это другая текстура той же стадии. */
     private static boolean fades(int mine, int other) {
         int ms = mine >> 3, os = other >> 3;
-        return os < ms || (os == ms && (other & 7) != (mine & 7));
+        return os < ms;
     }
 
     private static BlockState floorBlock(RandomState state, int x, int z) {
@@ -306,13 +314,13 @@ public class LevelZeroGenerator extends ChunkGenerator {
 
     /** Пятно износа на одной стороне стены: {значение, вариант}. Вдоль стены радиус 5..14, по высоте 2..3.5. */
     private static float[] wallField(RandomState state, Direction face, int u, int perp, int y) {
-        int cell = 40;
+        int cell = 30;
         int cu = Math.floorDiv(u, cell);
         int line = perp * 4 + face.get2DDataValue();
         float best = -1f; int bestV = 0;
         for (int d = -1; d <= 1; d++) {
             RandomSource r = random(state, "walldecay", cu + d, line);
-            if (r.nextFloat() >= 0.15f) continue;
+            if (r.nextFloat() >= 0.45f) continue;
             int centerU = (cu + d) * cell + r.nextInt(cell);
             float radU = 5 + r.nextInt(10);
             float centerY = FLOOR_Y + 2.5f + r.nextFloat() * 1.5f;
@@ -357,11 +365,13 @@ public class LevelZeroGenerator extends ChunkGenerator {
         if (firstWallDir(state, x, z) != face.getOpposite()) return 0;
         if (y == CEILING_Y - 1 && hasLightBlock(state, x, z)) return 0; // там блок света
         boolean alongX = face == Direction.NORTH || face == Direction.SOUTH;
+        float inf = infection(state, x, z);
+        if (inf <= 0f) return 0;
         float[] b = wallField(state, face, alongX ? x : z, alongX ? z : x, y);
         if (b[0] < -0.3f) return 0;
-        float f = b[0] + (random(state, "wjit", x + y * 7919, z).nextFloat() - 0.5f) * 0.12f;
+        float f = (b[0] + (random(state, "wjit", x + y * 7919, z).nextFloat() - 0.5f) * 0.12f) * inf;
         int st = stageOf(f);
-        return st == 0 ? 0 : st * 8 + (int) b[1];
+        return st == 0 ? 0 : st * 8 + random(state, "wvar", x + y * 7919, z).nextInt(5);
     }
 
     private static BlockState wallDecal(RandomState state, int x, int y, int z, Direction face) {
