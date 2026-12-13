@@ -11,5 +11,6 @@ public class BackroomsClient implements ClientModInitializer {
         // накладки износа имеют прозрачные участки
         for (Block block : ModBlocks.WALL_DECAY) BlockRenderLayerMap.INSTANCE.putBlock(block, RenderType.cutout());
         for (Block block : ModBlocks.CARPET_DECAY) BlockRenderLayerMap.INSTANCE.putBlock(block, RenderType.cutout());
+        BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.CARPET_DEEP, RenderType.translucent());
     }
 }

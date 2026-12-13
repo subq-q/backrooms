@@ -9,6 +9,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 import java.util.ArrayList;
@@ -22,6 +24,19 @@ public class ModBlocks {
     public static final Block LAMP_ON = register("lantern_on", 15, SoundType.GLASS, 0.5f);
     public static final Block LAMP_OFF = register("lantern_off", 0, SoundType.GLASS, 0.5f);
     public static final Block CEILING_TILE = register("ceiling_tile", 0, SoundType.STONE, 1.0f);
+    public static final Block WALL_PALE = register("wallpaper_pale", 0, SoundType.WOOD, 1.5f);
+    public static final Block WALL_RED = register("wallpaper_red", 0, SoundType.WOOD, 1.5f);
+    /** Глубокий ковёр арок, липкий ковёр у красных комнат, красный ковёр внутри: замедляют ходьбу. */
+    public static final Block CARPET_DEEP = carpet("carpet_deep", 0.65f);
+    public static final Block CARPET_STICKY = carpet("carpet_sticky", 0.6f);
+    public static final Block CARPET_RED = carpet("carpet_red", 0.5f);
+    public static final Block PIT_WALL = register("pit_wall", 0, SoundType.WOOL, 1.0f);
+    public static final Block ARCH_SILL = registerBlock("arch_trim_slab",
+            new SlabBlock(BlockBehaviour.Properties.ofFullCopy(WALL_PALE)));
+    public static final Block FLUID_LAYER = registerBlock("fluid_layer", new FluidLayerBlock(BlockBehaviour.Properties.of()
+            .noCollission().noOcclusion().strength(0.1f).sound(SoundType.WET_GRASS)));
+    public static final Block ARCH_STAIR = registerBlock("wallpaper_pale_stairs",
+            new StairBlock(WALL_PALE.defaultBlockState(), BlockBehaviour.Properties.ofFullCopy(WALL_PALE)));
 
     /** Износ стен: тонкие панели на стене, 3 стадии. */
     public static final Block[] WALL_DECAY = { wallDecay("wall_decay_1"), wallDecay("wall_decay_2"), wallDecay("wall_decay_3") };
@@ -32,6 +47,11 @@ public class ModBlocks {
         return registerBlock(name, new Block(BlockBehaviour.Properties.of()
                 .strength(strength).sound(sound).lightLevel(state -> light)
                 .emissiveRendering((state, level, pos) -> light > 0)));
+    }
+
+    private static Block carpet(String name, float speed) {
+        return registerBlock(name, new Block(BlockBehaviour.Properties.of()
+                .strength(0.8f).sound(SoundType.WOOL).speedFactor(speed)));
     }
 
     private static Block wallDecay(String name) {

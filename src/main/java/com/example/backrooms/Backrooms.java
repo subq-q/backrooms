@@ -18,6 +18,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 public class Backrooms implements ModInitializer {
     public static final String MOD_ID = "backrooms";
@@ -26,6 +33,9 @@ public class Backrooms implements ModInitializer {
     public static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
     }
+
+    /** Игроки, полностью вошедшие в красную комнату: {центр x, центр z, радиус}. */
+    private static final Map<UUID, int[]> IN_RED = new HashMap<>();
 
     @Override
     public void onInitialize() {
@@ -68,12 +78,55 @@ public class Backrooms implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount() % 10 != 0) return;
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                if (player.level().dimension() == LEVEL_0) redTick(player); else IN_RED.remove(player.getUUID());
                 if (player.level().dimension() == Level.OVERWORLD && player.isAlive()
                         && player.isInWall() && player.getRandom().nextFloat() < 0.25f) {
                     enter(player);
                 }
             }
         });
+    }
+
+    /**
+     * Красная комната: тот, кто зашёл внутрь целиком, не может выйти. Пересекая границу ядра наружу,
+     * игрок попадает на противоположную сторону комнаты (замкнутая петля). Внутри действуют темнота и тошнота.
+     */
+    private static void redTick(ServerPlayer player) {
+        ServerLevel level = (ServerLevel) player.level();
+        RandomState rs = level.getChunkSource().randomState();
+        int px = player.getBlockX(), pz = player.getBlockZ();
+        LevelZeroGenerator.Red room = LevelZeroGenerator.redRoomAt(rs, px, pz);
+        if (room != null) {
+            double d = Math.hypot(px - room.cx(), pz - room.cz());
+            if (d < room.r()) {
+                player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 100, 0, false, false));
+                if (player.getRandom().nextFloat() < 0.08f) {
+                    player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 100, 0, false, false));
+                }
+                if (d < room.r() - 5) IN_RED.put(player.getUUID(), new int[]{room.cx(), room.cz(), room.r()});
+            }
+        }
+        int[] saved = IN_RED.get(player.getUUID());
+        if (saved == null) return;
+        double dx = px - saved[0], dz = pz - saved[1];
+        double d = Math.sqrt(dx * dx + dz * dz);
+        if (d <= saved[2] || d < 1) return;
+        double k = (saved[2] - 6) / d;
+        int tx = (int) Math.floor(saved[0] - dx * k), tz = (int) Math.floor(saved[1] - dz * k);
+        int y = LevelZeroGenerator.FLOOR_Y + 1;
+        for (int r = 0; r <= 8; r++) {
+            for (int ox = -r; ox <= r; ox++) {
+                for (int oz = -r; oz <= r; oz++) {
+                    if (Math.max(Math.abs(ox), Math.abs(oz)) != r) continue;
+                    level.getChunk((tx + ox) >> 4, (tz + oz) >> 4);
+                    BlockPos p = new BlockPos(tx + ox, y, tz + oz);
+                    if (free(level, p)) {
+                        player.teleportTo(level, p.getX() + 0.5, y, p.getZ() + 0.5, player.getYRot(), player.getXRot());
+                        return;
+                    }
+                }
+            }
+        }
     }
 
     /** Ищет случайное свободное место 2x2 с воздухом над ним. */
@@ -99,6 +152,7 @@ public class Backrooms implements ModInitializer {
     }
 
     private static void leave(ServerPlayer player) {
+        IN_RED.remove(player.getUUID());
         ServerLevel overworld = player.getServer().overworld();
         BlockPos spawn = overworld.getSharedSpawnPos();
         overworld.getChunk(spawn);

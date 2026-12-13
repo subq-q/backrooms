@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "backrooms:block/arch_trim_slab"
+    },
+    "type=top": {
+      "model": "backrooms:block/arch_trim_slab_top"
+    },
+    "type=double": {
+      "model": "backrooms:block/arch_trim_slab_double"
+    }
+  }
+}
