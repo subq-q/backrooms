@@ -257,41 +257,72 @@ public class LevelZeroGenerator extends ChunkGenerator {
 
     private static final Direction[] HORIZONTALS = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
 
-    private static int floorStage(RandomState state, int x, int z) {
-        float f = blob(state, "floordecay", 64, 0.40f, 8, 20, x, z);
-        if (f < -0.3f) return 0;
-        f += (random(state, "fjit", x, z).nextFloat() - 0.5f) * 0.2f;
-        return stageOf(f);
+    /** Как blob(), но ещё возвращает вариант текстуры, общий для всей зоны: {значение, вариант 0..4}. */
+    private static float[] blobV(RandomState state, String salt, int cell, float presence,
+                                 int rMin, int rMax, int x, int z) {
+        int cx = Math.floorDiv(x, cell), cz = Math.floorDiv(z, cell);
+        float best = -1f; int bestV = 0;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                int gx = cx + dx, gz = cz + dz;
+                RandomSource r = random(state, salt, gx, gz);
+                if (r.nextFloat() >= presence) continue;
+                int centerX = gx * cell + r.nextInt(cell), centerZ = gz * cell + r.nextInt(cell);
+                int radius = rMin + r.nextInt(rMax - rMin + 1);
+                int variant = r.nextInt(5);
+                double dist = Math.sqrt((double) (x - centerX) * (x - centerX) + (double) (z - centerZ) * (z - centerZ));
+                float v = (float) (1.0 - dist / radius);
+                if (v > best) { best = v; bestV = variant; }
+            }
+        }
+        return new float[]{best, bestV};
+    }
+
+    /** Износ пола: стадия * 8 + вариант; 0 = чисто. */
+    private static int floorInfo(RandomState state, int x, int z) {
+        float[] b = blobV(state, "floordecay", 64, 0.20f, 8, 20, x, z);
+        if (b[0] < -0.3f) return 0;
+        float f = b[0] + (random(state, "fjit", x, z).nextFloat() - 0.5f) * 0.12f;
+        int st = stageOf(f);
+        return st == 0 ? 0 : st * 8 + (int) b[1];
+    }
+
+    /** Край затухает, если сосед изношен слабее или это другая текстура той же стадии. */
+    private static boolean fades(int mine, int other) {
+        int ms = mine >> 3, os = other >> 3;
+        return os < ms || (os == ms && (other & 7) != (mine & 7));
     }
 
     private static BlockState floorBlock(RandomState state, int x, int z) {
-        int s = floorStage(state, x, z);
-        if (s == 0) return ModBlocks.CARPET_CLEAN.defaultBlockState();
-        // край затухает со стороны, где сосед изношен слабее (или не изношен вовсе)
-        return ModBlocks.CARPET_DECAY[s - 1].defaultBlockState()
-                .setValue(FloorDecayBlock.NORTH, floorStage(state, x, z - 1) < s)
-                .setValue(FloorDecayBlock.SOUTH, floorStage(state, x, z + 1) < s)
-                .setValue(FloorDecayBlock.WEST, floorStage(state, x - 1, z) < s)
-                .setValue(FloorDecayBlock.EAST, floorStage(state, x + 1, z) < s);
+        int info = floorInfo(state, x, z);
+        if (info == 0) return ModBlocks.CARPET_CLEAN.defaultBlockState();
+        return ModBlocks.CARPET_DECAY[(info >> 3) - 1].defaultBlockState()
+                .setValue(FloorDecayBlock.VARIANT, info & 7)
+                .setValue(FloorDecayBlock.NORTH, fades(info, floorInfo(state, x, z - 1)))
+                .setValue(FloorDecayBlock.SOUTH, fades(info, floorInfo(state, x, z + 1)))
+                .setValue(FloorDecayBlock.WEST, fades(info, floorInfo(state, x - 1, z)))
+                .setValue(FloorDecayBlock.EAST, fades(info, floorInfo(state, x + 1, z)));
     }
 
-    /** Пятно износа на одной стороне стены: вдоль стены радиус 5..14, по высоте 2..3.5 блока. */
-    private static float wallField(RandomState state, Direction face, int u, int perp, int y) {
+    /** Пятно износа на одной стороне стены: {значение, вариант}. Вдоль стены радиус 5..14, по высоте 2..3.5. */
+    private static float[] wallField(RandomState state, Direction face, int u, int perp, int y) {
         int cell = 40;
         int cu = Math.floorDiv(u, cell);
         int line = perp * 4 + face.get2DDataValue();
-        float best = -1f;
+        float best = -1f; int bestV = 0;
         for (int d = -1; d <= 1; d++) {
             RandomSource r = random(state, "walldecay", cu + d, line);
-            if (r.nextFloat() >= 0.30f) continue;
+            if (r.nextFloat() >= 0.15f) continue;
             int centerU = (cu + d) * cell + r.nextInt(cell);
             float radU = 5 + r.nextInt(10);
             float centerY = FLOOR_Y + 2.5f + r.nextFloat() * 1.5f;
             float radY = 2.0f + r.nextFloat() * 1.5f;
+            int variant = r.nextInt(5);
             double du = (u - centerU) / radU, dy = (y - centerY) / radY;
-            best = Math.max(best, (float) (1.0 - Math.sqrt(du * du + dy * dy)));
+            float v = (float) (1.0 - Math.sqrt(du * du + dy * dy));
+            if (v > best) { best = v; bestV = variant; }
         }
-        return best;
+        return new float[]{best, bestV};
     }
 
     private static Direction firstWallDir(RandomState state, int x, int z) {
@@ -319,29 +350,31 @@ public class LevelZeroGenerator extends ChunkGenerator {
         return lampSpot(x, z) && !lampBroken(state, x, z);
     }
 
-    /** Стадия износа панели на стене в клетке (x,y,z), обращённой к face. 0 = панели там нет. */
-    private static int wallDecalStage(RandomState state, int x, int y, int z, Direction face) {
+    /** Износ панели на стене в (x,y,z), обращённой к face: стадия * 8 + вариант; 0 = панели нет. */
+    private static int wallDecalInfo(RandomState state, int x, int y, int z, Direction face) {
         if (y < FLOOR_Y + 2 || y > CEILING_Y - 1) return 0;   // нижний ряд занят плинтусом
         if (isWall(state, x, z)) return 0;
         if (firstWallDir(state, x, z) != face.getOpposite()) return 0;
         if (y == CEILING_Y - 1 && hasLightBlock(state, x, z)) return 0; // там блок света
         boolean alongX = face == Direction.NORTH || face == Direction.SOUTH;
-        float f = wallField(state, face, alongX ? x : z, alongX ? z : x, y);
-        if (f < -0.3f) return 0;
-        f += (random(state, "wjit", x + y * 7919, z).nextFloat() - 0.5f) * 0.2f;
-        return stageOf(f);
+        float[] b = wallField(state, face, alongX ? x : z, alongX ? z : x, y);
+        if (b[0] < -0.3f) return 0;
+        float f = b[0] + (random(state, "wjit", x + y * 7919, z).nextFloat() - 0.5f) * 0.12f;
+        int st = stageOf(f);
+        return st == 0 ? 0 : st * 8 + (int) b[1];
     }
 
     private static BlockState wallDecal(RandomState state, int x, int y, int z, Direction face) {
-        int s = wallDecalStage(state, x, y, z, face);
-        if (s == 0) return null;
+        int info = wallDecalInfo(state, x, y, z, face);
+        if (info == 0) return null;
         Direction left = face.getClockWise(), right = face.getCounterClockWise();
-        return ModBlocks.WALL_DECAY[s - 1].defaultBlockState()
+        return ModBlocks.WALL_DECAY[(info >> 3) - 1].defaultBlockState()
                 .setValue(WallDecalBlock.FACING, face)
-                .setValue(WallDecalBlock.TOP, wallDecalStage(state, x, y + 1, z, face) < s)
-                .setValue(WallDecalBlock.BOTTOM, wallDecalStage(state, x, y - 1, z, face) < s)
-                .setValue(WallDecalBlock.LEFT, wallDecalStage(state, x + left.getStepX(), y, z + left.getStepZ(), face) < s)
-                .setValue(WallDecalBlock.RIGHT, wallDecalStage(state, x + right.getStepX(), y, z + right.getStepZ(), face) < s);
+                .setValue(WallDecalBlock.VARIANT, info & 7)
+                .setValue(WallDecalBlock.TOP, fades(info, wallDecalInfo(state, x, y + 1, z, face)))
+                .setValue(WallDecalBlock.BOTTOM, fades(info, wallDecalInfo(state, x, y - 1, z, face)))
+                .setValue(WallDecalBlock.LEFT, fades(info, wallDecalInfo(state, x + left.getStepX(), y, z + left.getStepZ(), face)))
+                .setValue(WallDecalBlock.RIGHT, fades(info, wallDecalInfo(state, x + right.getStepX(), y, z + right.getStepZ(), face)));
     }
 
     // ------------------------------------------------------------------ колонка блоков

@@ -1,132 +1,244 @@
 {
   "variants": {
-    "north=false,south=false,west=false,east=false": [
-      {
-        "model": "backrooms:block/carpet_decay_1_a_0"
-      },
-      {
-        "model": "backrooms:block/carpet_decay_1_b_0"
-      }
-    ],
-    "north=true,south=false,west=false,east=false": [
-      {
-        "model": "backrooms:block/carpet_decay_1_a_1"
-      },
-      {
-        "model": "backrooms:block/carpet_decay_1_b_1"
-      }
-    ],
-    "north=false,south=true,west=false,east=false": [
-      {
-        "model": "backrooms:block/carpet_decay_1_a_2"
-      },
-      {
-        "model": "backrooms:block/carpet_decay_1_b_2"
-      }
-    ],
-    "north=true,south=true,west=false,east=false": [
-      {
-        "model": "backrooms:block/carpet_decay_1_a_3"
-      },
-      {
-        "model": "backrooms:block/carpet_decay_1_b_3"
-      }
-    ],
-    "north=false,south=false,west=true,east=false": [
-      {
-        "model": "backrooms:block/carpet_decay_1_a_4"
-      },
-      {
-        "model": "backrooms:block/carpet_decay_1_b_4"
-      }
-    ],
-    "north=true,south=false,west=true,east=false": [
-      {
-        "model": "backrooms:block/carpet_decay_1_a_5"
-      },
-      {
-        "model": "backrooms:block/carpet_decay_1_b_5"
-      }
-    ],
-    "north=false,south=true,west=true,east=false": [
-      {
-        "model": "backrooms:block/carpet_decay_1_a_6"
-      },
-      {
-        "model": "backrooms:block/carpet_decay_1_b_6"
-      }
-    ],
-    "north=true,south=true,west=true,east=false": [
-      {
-        "model": "backrooms:block/carpet_decay_1_a_7"
-      },
-      {
-        "model": "backrooms:block/carpet_decay_1_b_7"
-      }
-    ],
-    "north=false,south=false,west=false,east=true": [
-      {
-        "model": "backrooms:block/carpet_decay_1_a_8"
-      },
-      {
-        "model": "backrooms:block/carpet_decay_1_b_8"
-      }
-    ],
-    "north=true,south=false,west=false,east=true": [
-      {
-        "model": "backrooms:block/carpet_decay_1_a_9"
-      },
-      {
-        "model": "backrooms:block/carpet_decay_1_b_9"
-      }
-    ],
-    "north=false,south=true,west=false,east=true": [
-      {
-        "model": "backrooms:block/carpet_decay_1_a_10"
-      },
-      {
-        "model": "backrooms:block/carpet_decay_1_b_10"
-      }
-    ],
-    "north=true,south=true,west=false,east=true": [
-      {
-        "model": "backrooms:block/carpet_decay_1_a_11"
-      },
-      {
-        "model": "backrooms:block/carpet_decay_1_b_11"
-      }
-    ],
-    "north=false,south=false,west=true,east=true": [
-      {
-        "model": "backrooms:block/carpet_decay_1_a_12"
-      },
-      {
-        "model": "backrooms:block/carpet_decay_1_b_12"
-      }
-    ],
-    "north=true,south=false,west=true,east=true": [
-      {
-        "model": "backrooms:block/carpet_decay_1_a_13"
-      },
-      {
-        "model": "backrooms:block/carpet_decay_1_b_13"
-      }
-    ],
-    "north=false,south=true,west=true,east=true": [
-      {
-        "model": "backrooms:block/carpet_decay_1_a_14"
-      },
-      {
-        "model": "backrooms:block/carpet_decay_1_b_14"
-      }
-    ],
-    "north=true,south=true,west=true,east=true": [
-      {
-        "model": "backrooms:block/carpet_decay_1_a_15"
-      },
-      {
-        "model": "backrooms:block/carpet_decay_1_b_15"
-      }
-    ]
+    "north=false,south=false,west=false,east=false,variant=0": {
+      "model": "backrooms:block/carpet_decay_1_a_0"
+    },
+    "north=true,south=false,west=false,east=false,variant=0": {
+      "model": "backrooms:block/carpet_decay_1_a_1"
+    },
+    "north=false,south=true,west=false,east=false,variant=0": {
+      "model": "backrooms:block/carpet_decay_1_a_2"
+    },
+    "north=true,south=true,west=false,east=false,variant=0": {
+      "model": "backrooms:block/carpet_decay_1_a_3"
+    },
+    "north=false,south=false,west=true,east=false,variant=0": {
+      "model": "backrooms:block/carpet_decay_1_a_4"
+    },
+    "north=true,south=false,west=true,east=false,variant=0": {
+      "model": "backrooms:block/carpet_decay_1_a_5"
+    },
+    "north=false,south=true,west=true,east=false,variant=0": {
+      "model": "backrooms:block/carpet_decay_1_a_6"
+    },
+    "north=true,south=true,west=true,east=false,variant=0": {
+      "model": "backrooms:block/carpet_decay_1_a_7"
+    },
+    "north=false,south=false,west=false,east=true,variant=0": {
+      "model": "backrooms:block/carpet_decay_1_a_8"
+    },
+    "north=true,south=false,west=false,east=true,variant=0": {
+      "model": "backrooms:block/carpet_decay_1_a_9"
+    },
+    "north=false,south=true,west=false,east=true,variant=0": {
+      "model": "backrooms:block/carpet_decay_1_a_10"
+    },
+    "north=true,south=true,west=false,east=true,variant=0": {
+      "model": "backrooms:block/carpet_decay_1_a_11"
+    },
+    "north=false,south=false,west=true,east=true,variant=0": {
+      "model": "backrooms:block/carpet_decay_1_a_12"
+    },
+    "north=true,south=false,west=true,east=true,variant=0": {
+      "model": "backrooms:block/carpet_decay_1_a_13"
+    },
+    "north=false,south=true,west=true,east=true,variant=0": {
+      "model": "backrooms:block/carpet_decay_1_a_14"
+    },
+    "north=true,south=true,west=true,east=true,variant=0": {
+      "model": "backrooms:block/carpet_decay_1_a_15"
+    },
+    "north=false,south=false,west=false,east=false,variant=1": {
+      "model": "backrooms:block/carpet_decay_1_b_0"
+    },
+    "north=true,south=false,west=false,east=false,variant=1": {
+      "model": "backrooms:block/carpet_decay_1_b_1"
+    },
+    "north=false,south=true,west=false,east=false,variant=1": {
+      "model": "backrooms:block/carpet_decay_1_b_2"
+    },
+    "north=true,south=true,west=false,east=false,variant=1": {
+      "model": "backrooms:block/carpet_decay_1_b_3"
+    },
+    "north=false,south=false,west=true,east=false,variant=1": {
+      "model": "backrooms:block/carpet_decay_1_b_4"
+    },
+    "north=true,south=false,west=true,east=false,variant=1": {
+      "model": "backrooms:block/carpet_decay_1_b_5"
+    },
+    "north=false,south=true,west=true,east=false,variant=1": {
+      "model": "backrooms:block/carpet_decay_1_b_6"
+    },
+    "north=true,south=true,west=true,east=false,variant=1": {
+      "model": "backrooms:block/carpet_decay_1_b_7"
+    },
+    "north=false,south=false,west=false,east=true,variant=1": {
+      "model": "backrooms:block/carpet_decay_1_b_8"
+    },
+    "north=true,south=false,west=false,east=true,variant=1": {
+      "model": "backrooms:block/carpet_decay_1_b_9"
+    },
+    "north=false,south=true,west=false,east=true,variant=1": {
+      "model": "backrooms:block/carpet_decay_1_b_10"
+    },
+    "north=true,south=true,west=false,east=true,variant=1": {
+      "model": "backrooms:block/carpet_decay_1_b_11"
+    },
+    "north=false,south=false,west=true,east=true,variant=1": {
+      "model": "backrooms:block/carpet_decay_1_b_12"
+    },
+    "north=true,south=false,west=true,east=true,variant=1": {
+      "model": "backrooms:block/carpet_decay_1_b_13"
+    },
+    "north=false,south=true,west=true,east=true,variant=1": {
+      "model": "backrooms:block/carpet_decay_1_b_14"
+    },
+    "north=true,south=true,west=true,east=true,variant=1": {
+      "model": "backrooms:block/carpet_decay_1_b_15"
+    },
+    "north=false,south=false,west=false,east=false,variant=2": {
+      "model": "backrooms:block/carpet_decay_1_c_0"
+    },
+    "north=true,south=false,west=false,east=false,variant=2": {
+      "model": "backrooms:block/carpet_decay_1_c_1"
+    },
+    "north=false,south=true,west=false,east=false,variant=2": {
+      "model": "backrooms:block/carpet_decay_1_c_2"
+    },
+    "north=true,south=true,west=false,east=false,variant=2": {
+      "model": "backrooms:block/carpet_decay_1_c_3"
+    },
+    "north=false,south=false,west=true,east=false,variant=2": {
+      "model": "backrooms:block/carpet_decay_1_c_4"
+    },
+    "north=true,south=false,west=true,east=false,variant=2": {
+      "model": "backrooms:block/carpet_decay_1_c_5"
+    },
+    "north=false,south=true,west=true,east=false,variant=2": {
+      "model": "backrooms:block/carpet_decay_1_c_6"
+    },
+    "north=true,south=true,west=true,east=false,variant=2": {
+      "model": "backrooms:block/carpet_decay_1_c_7"
+    },
+    "north=false,south=false,west=false,east=true,variant=2": {
+      "model": "backrooms:block/carpet_decay_1_c_8"
+    },
+    "north=true,south=false,west=false,east=true,variant=2": {
+      "model": "backrooms:block/carpet_decay_1_c_9"
+    },
+    "north=false,south=true,west=false,east=true,variant=2": {
+      "model": "backrooms:block/carpet_decay_1_c_10"
+    },
+    "north=true,south=true,west=false,east=true,variant=2": {
+      "model": "backrooms:block/carpet_decay_1_c_11"
+    },
+    "north=false,south=false,west=true,east=true,variant=2": {
+      "model": "backrooms:block/carpet_decay_1_c_12"
+    },
+    "north=true,south=false,west=true,east=true,variant=2": {
+      "model": "backrooms:block/carpet_decay_1_c_13"
+    },
+    "north=false,south=true,west=true,east=true,variant=2": {
+      "model": "backrooms:block/carpet_decay_1_c_14"
+    },
+    "north=true,south=true,west=true,east=true,variant=2": {
+      "model": "backrooms:block/carpet_decay_1_c_15"
+    },
+    "north=false,south=false,west=false,east=false,variant=3": {
+      "model": "backrooms:block/carpet_decay_1_d_0"
+    },
+    "north=true,south=false,west=false,east=false,variant=3": {
+      "model": "backrooms:block/carpet_decay_1_d_1"
+    },
+    "north=false,south=true,west=false,east=false,variant=3": {
+      "model": "backrooms:block/carpet_decay_1_d_2"
+    },
+    "north=true,south=true,west=false,east=false,variant=3": {
+      "model": "backrooms:block/carpet_decay_1_d_3"
+    },
+    "north=false,south=false,west=true,east=false,variant=3": {
+      "model": "backrooms:block/carpet_decay_1_d_4"
+    },
+    "north=true,south=false,west=true,east=false,variant=3": {
+      "model": "backrooms:block/carpet_decay_1_d_5"
+    },
+    "north=false,south=true,west=true,east=false,variant=3": {
+      "model": "backrooms:block/carpet_decay_1_d_6"
+    },
+    "north=true,south=true,west=true,east=false,variant=3": {
+      "model": "backrooms:block/carpet_decay_1_d_7"
+    },
+    "north=false,south=false,west=false,east=true,variant=3": {
+      "model": "backrooms:block/carpet_decay_1_d_8"
+    },
+    "north=true,south=false,west=false,east=true,variant=3": {
+      "model": "backrooms:block/carpet_decay_1_d_9"
+    },
+    "north=false,south=true,west=false,east=true,variant=3": {
+      "model": "backrooms:block/carpet_decay_1_d_10"
+    },
+    "north=true,south=true,west=false,east=true,variant=3": {
+      "model": "backrooms:block/carpet_decay_1_d_11"
+    },
+    "north=false,south=false,west=true,east=true,variant=3": {
+      "model": "backrooms:block/carpet_decay_1_d_12"
+    },
+    "north=true,south=false,west=true,east=true,variant=3": {
+      "model": "backrooms:block/carpet_decay_1_d_13"
+    },
+    "north=false,south=true,west=true,east=true,variant=3": {
+      "model": "backrooms:block/carpet_decay_1_d_14"
+    },
+    "north=true,south=true,west=true,east=true,variant=3": {
+      "model": "backrooms:block/carpet_decay_1_d_15"
+    },
+    "north=false,south=false,west=false,east=false,variant=4": {
+      "model": "backrooms:block/carpet_decay_1_e_0"
+    },
+    "north=true,south=false,west=false,east=false,variant=4": {
+      "model": "backrooms:block/carpet_decay_1_e_1"
+    },
+    "north=false,south=true,west=false,east=false,variant=4": {
+      "model": "backrooms:block/carpet_decay_1_e_2"
+    },
+    "north=true,south=true,west=false,east=false,variant=4": {
+      "model": "backrooms:block/carpet_decay_1_e_3"
+    },
+    "north=false,south=false,west=true,east=false,variant=4": {
+      "model": "backrooms:block/carpet_decay_1_e_4"
+    },
+    "north=true,south=false,west=true,east=false,variant=4": {
+      "model": "backrooms:block/carpet_decay_1_e_5"
+    },
+    "north=false,south=true,west=true,east=false,variant=4": {
+      "model": "backrooms:block/carpet_decay_1_e_6"
+    },
+    "north=true,south=true,west=true,east=false,variant=4": {
+      "model": "backrooms:block/carpet_decay_1_e_7"
+    },
+    "north=false,south=false,west=false,east=true,variant=4": {
+      "model": "backrooms:block/carpet_decay_1_e_8"
+    },
+    "north=true,south=false,west=false,east=true,variant=4": {
+      "model": "backrooms:block/carpet_decay_1_e_9"
+    },
+    "north=false,south=true,west=false,east=true,variant=4": {
+      "model": "backrooms:block/carpet_decay_1_e_10"
+    },
+    "north=true,south=true,west=false,east=true,variant=4": {
+      "model": "backrooms:block/carpet_decay_1_e_11"
+    },
+    "north=false,south=false,west=true,east=true,variant=4": {
+      "model": "backrooms:block/carpet_decay_1_e_12"
+    },
+    "north=true,south=false,west=true,east=true,variant=4": {
+      "model": "backrooms:block/carpet_decay_1_e_13"
+    },
+    "north=false,south=true,west=true,east=true,variant=4": {
+      "model": "backrooms:block/carpet_decay_1_e_14"
+    },
+    "north=true,south=true,west=true,east=true,variant=4": {
+      "model": "backrooms:block/carpet_decay_1_e_15"
+    }
   }
 }
