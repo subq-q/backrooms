@@ -188,11 +188,11 @@ public class LevelZeroGenerator extends ChunkGenerator {
 
     private static boolean isWall(RandomState state, int x, int z) {
         // огромные поля колонн: решётка колонн 3x3 с шагом 9, лабиринта внутри нет
-        if (pillarField(state, x, z) > 0.08f) {
+        if (area(state, x, z) == AREA_PILLAR) {
             return Math.floorMod(x, 9) < 3 && Math.floorMod(z, 9) < 3
                     && random(state, "pil9", Math.floorDiv(x, 9), Math.floorDiv(z, 9)).nextFloat() < 0.92f;
         }
-        if (holeField(state, x, z) > 0.10f) return false;   // зал с ямами: стен нет
+        if (area(state, x, z) == AREA_HOLE) return false;   // зал с ямами: стен нет
         int zone = zone(state, x, z);
         int bx = Math.floorMod(x, REGION), bz = Math.floorMod(z, REGION);
         if (zone == HALL) return hallWall(state, x, z, bx, bz);
@@ -243,40 +243,28 @@ public class LevelZeroGenerator extends ChunkGenerator {
         return east ? (south ? 1 : 0) : (south ? 2 : 3);
     }
 
-    private static final String[][] BOARD_IDS = {
-            {"baseboard_oak", "baseboard_inner_oak", "baseboard_outer_oak"},
-            {"baseboard_crimson", "baseboard_inner_crimson", "baseboard_outer_crimson"},
-            {"curbstone_quartz_block_bottom", "curbstone_inner_quartz_block_bottom", "curbstone_outer_quartz_block_bottom"}};
-
-    private static BlockState boardOf(int style, int kind, Direction facing) {
-        String id = BOARD_IDS[style][kind];
-        if (style == 2 && curbSwap && kind > 0) id = BOARD_IDS[2][3 - kind];
-        BlockState b = board(id, facing);
-        if (b == null && style == 1) b = board(BOARD_IDS[0][kind], facing);   // нет красного плинтуса: дуб
-        return b;
-    }
-
+    /** Плинтусы нашего мода: стиль 0 = жёлтые обои, 1 = красные, 2 = бледные (арки). */
     private static BlockState baseboard(RandomState state, int x, int z, int style) {
+        int row = style == 1 ? 2 : style == 2 ? 1 : 0;   // ряд в ModBlocks.BASEBOARD: 0 жёлтый, 1 бледный, 2 красный
         boolean n = isWall(state, x, z - 1), s = isWall(state, x, z + 1);
         boolean w = isWall(state, x - 1, z), e = isWall(state, x + 1, z);
         int count = (n ? 1 : 0) + (s ? 1 : 0) + (w ? 1 : 0) + (e ? 1 : 0);
-        int rs = style == 2 ? curbStraightRot : straightRot;
-        int ri = style == 2 ? curbInnerRot : innerRot;
-        int ro = style == 2 ? curbOuterRot : outerRot;
 
-        if (count == 1) { // прямая стена
+        if (count == 1) { // прямая стена: FACING = сторона, где стена
             Direction wall = n ? Direction.NORTH : s ? Direction.SOUTH : w ? Direction.WEST : Direction.EAST;
-            return boardOf(style, 0, rotate(wall.getOpposite(), rs));
+            return ModBlocks.BASEBOARD[row][0].defaultBlockState().setValue(BaseboardBlock.FACING, wall);
         }
-        if (count == 2 && (n || s) && (w || e)) { // внутренний угол
-            return boardOf(style, 1, rotate(QUADRANT[quadrant(e, s)], ri));
+        if (count == 2 && (n || s) && (w || e)) { // внутренний угол: FACING = NORTH для угла СВ, EAST для ЮВ, SOUTH для ЮЗ, WEST для СЗ
+            Direction f = n ? (e ? Direction.NORTH : Direction.WEST) : (e ? Direction.EAST : Direction.SOUTH);
+            return ModBlocks.BASEBOARD[row][1].defaultBlockState().setValue(BaseboardBlock.FACING, f);
         }
         if (count == 0) { // внешний угол: стена только по диагонали
             boolean ne = isWall(state, x + 1, z - 1), se = isWall(state, x + 1, z + 1);
             boolean sw = isWall(state, x - 1, z + 1), nw = isWall(state, x - 1, z - 1);
             int diagonals = (ne ? 1 : 0) + (se ? 1 : 0) + (sw ? 1 : 0) + (nw ? 1 : 0);
             if (diagonals == 1) {
-                return boardOf(style, 2, rotate(QUADRANT[quadrant(ne || se, se || sw)], ro));
+                Direction f = ne ? Direction.NORTH : se ? Direction.EAST : sw ? Direction.SOUTH : Direction.WEST;
+                return ModBlocks.BASEBOARD[row][2].defaultBlockState().setValue(BaseboardBlock.FACING, f);
             }
         }
         return null;
@@ -381,7 +369,7 @@ public class LevelZeroGenerator extends ChunkGenerator {
     /** Зона полной темноты, тёмные участки и случайные перегоревшие лампы. */
     private static boolean lampBroken(RandomState state, int x, int z) {
         int lampX = Math.floorDiv(x, 6) * 6 + 3, lampZ = Math.floorDiv(z, 6) * 6 + 3;
-        float black = blob(state, "blackout", 80, 0.30f, 10, 28, lampX, lampZ);
+        float black = area(state, lampX, lampZ) == AREA_BLACK ? blob(state, "blackout", 80, 0.30f, 10, 28, lampX, lampZ) : -1f;
         float v = random(state, "dark", Math.floorDiv(x, 40), Math.floorDiv(z, 40)).nextFloat();
         float off = black > 0.12f ? 1.0f : black > 0 ? 0.7f : v < 0.25f ? 0.35f : 0.03f;
         return random(state, "lamp", Math.floorDiv(x, 6), Math.floorDiv(z, 6)).nextFloat() < off;
@@ -461,7 +449,7 @@ public class LevelZeroGenerator extends ChunkGenerator {
 
     /** Арочные зоны: бледные стены с арочными окнами и глубоким ковром. */
     private static boolean archZone(RandomState state, int x, int z) {
-        return archField(state, x, z) > 0.05f;
+        return area(state, x, z) == AREA_ARCH;
     }
 
     /** Красная комната: центр и радиус ядра. */
@@ -489,9 +477,9 @@ public class LevelZeroGenerator extends ChunkGenerator {
 
     private static boolean matches(RandomState state, String type, int x, int z) {
         switch (type) {
-            case "arch": return redLevel(state, x, z) == 0 && archField(state, x, z) > 0.25f;
-            case "pillars": return pillarField(state, x, z) > 0.3f;
-            case "holes": return holeField(state, x, z) > 0.3f;
+            case "arch": return area(state, x, z) == AREA_ARCH && archField(state, x, z) > 0.25f;
+            case "pillars": return area(state, x, z) == AREA_PILLAR && pillarField(state, x, z) > 0.3f;
+            case "holes": return area(state, x, z) == AREA_HOLE && holeField(state, x, z) > 0.3f;
             case "red": {
                 Red red = redRoomAt(state, x, z);
                 return red != null && Math.hypot(x - red.cx(), z - red.cz()) < red.r() * 0.7;
@@ -518,11 +506,63 @@ public class LevelZeroGenerator extends ChunkGenerator {
     }
 
     /** 0 = нет, 1 = кольцо предупреждения (липкий ковёр, облезающие обои), 2 = ядро красной комнаты. */
-    private static int redLevel(RandomState state, int x, int z) {
+    private static int redLevelRaw(RandomState state, int x, int z) {
         Red red = redRoomAt(state, x, z);
         if (red == null) return 0;
         double dist = Math.sqrt((double) (x - red.cx()) * (x - red.cx()) + (double) (z - red.cz()) * (z - red.cz()));
         return dist <= red.r() ? 2 : 1;
+    }
+
+    private static int redLevel(RandomState state, int x, int z) {
+        int a = area(state, x, z);
+        return a == AREA_RED_CORE ? 2 : a == AREA_RED_HALO ? 1 : 0;
+    }
+
+    // ---- непересекающиеся области: приоритет красная > арка > поля колонн > ямы > темнота, между ними зазор 8 блоков
+    private static final int AREA_NONE = 0, AREA_RED_HALO = 1, AREA_RED_CORE = 2, AREA_ARCH = 3,
+            AREA_PILLAR = 4, AREA_HOLE = 5, AREA_BLACK = 6;
+    private static final double MARGIN = 8;
+
+    private static final class AreaCache {
+        RandomState state;
+        final int[] xs = new int[8192], zs = new int[8192], vals = new int[8192];
+        final boolean[] has = new boolean[8192];
+    }
+
+    private static final ThreadLocal<AreaCache> AREA_CACHE = ThreadLocal.withInitial(AreaCache::new);
+
+    /** Какая особая область в точке (с кэшем, так как вызывается очень часто). */
+    private static int area(RandomState state, int x, int z) {
+        AreaCache c = AREA_CACHE.get();
+        if (c.state != state) {
+            Arrays.fill(c.has, false);
+            c.state = state;
+        }
+        int i = ((x * 73856093) ^ (z * 19349663)) & 8191;
+        if (c.has[i] && c.xs[i] == x && c.zs[i] == z) return c.vals[i];
+        int v = computeArea(state, x, z);
+        c.has[i] = true;
+        c.xs[i] = x;
+        c.zs[i] = z;
+        c.vals[i] = v;
+        return v;
+    }
+
+    private static int computeArea(RandomState state, int x, int z) {
+        int red = redLevelRaw(state, x, z);
+        if (red > 0) return red == 2 ? AREA_RED_CORE : AREA_RED_HALO;
+        if (edgeDist(state, "redroom", 160, 0.06f, 28, 44, x, z) - 20 < MARGIN) return AREA_NONE;
+        double d = edgeDist(state, "arch", 96, 0.22f, 26, 46, x, z);
+        if (d < 0) return AREA_ARCH;
+        if (d < MARGIN) return AREA_NONE;
+        d = edgeDist(state, "pillarfield", 192, 0.18f, 34, 64, x, z);
+        if (d < 0) return AREA_PILLAR;
+        if (d < MARGIN) return AREA_NONE;
+        d = edgeDist(state, "holes", 96, 0.22f, 10, 20, x, z);
+        if (d < 0) return AREA_HOLE;
+        if (d < MARGIN) return AREA_NONE;
+        d = edgeDist(state, "blackout", 80, 0.30f, 10, 28, x, z);
+        return d < 0 ? AREA_BLACK : AREA_NONE;
     }
 
     /** Пустые залы с решёткой ям: {значение, вариант}; вариант 0 = крупные ямы 3x3. */
@@ -536,8 +576,8 @@ public class LevelZeroGenerator extends ChunkGenerator {
 
     /** Ямы 2x2 с шагом 5 или (иногда) 3x3 с шагом 4; яма есть, только если вокруг неё нет стен. */
     private static boolean isHole(RandomState state, int x, int z) {
+        if (area(state, x, z) != AREA_HOLE) return false;
         float[] hf = holeFieldV(state, x, z);
-        if (hf[0] <= 0.10f) return false;
         boolean big = (int) hf[1] == 0;
         int period = big ? 4 : 5, size = big ? 3 : 2;
         if (Math.floorMod(x, period) >= size || Math.floorMod(z, period) >= size) return false;
@@ -556,7 +596,7 @@ public class LevelZeroGenerator extends ChunkGenerator {
 
     /** Зона полной темноты: пол чуть ниже. */
     private static boolean recessed(RandomState state, int x, int z) {
-        if (blob(state, "blackout", 80, 0.30f, 10, 28, x, z) <= 0.25f) return false;
+        if (area(state, x, z) != AREA_BLACK || blob(state, "blackout", 80, 0.30f, 10, 28, x, z) <= 0.25f) return false;
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 if (isWall(state, x + dx, z + dz)) return false;
@@ -681,7 +721,8 @@ public class LevelZeroGenerator extends ChunkGenerator {
         if (lampSpot(x, z)) {
             boolean broken = lampBroken(state, x, z);
             Block lamp = broken ? ModBlocks.LAMP_OFF : red == 2 ? ModBlocks.LAMP_RED : ModBlocks.LAMP_ON;
-            col[CEILING_Y] = lamp.defaultBlockState();
+            col[CEILING_Y] = broken ? lamp.defaultBlockState()
+                    : lamp.defaultBlockState().setValue(LampBlock.LEVEL, red == 2 ? 12 : lampLevel(state, x, z));
             // под горящей лампой ставим невидимый блок света (15, в красных комнатах 12)
             if (!broken && col[CEILING_Y - 1].isAir()) {
                 col[CEILING_Y - 1] = Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, red == 2 ? 12 : lampLevel(state, x, z));

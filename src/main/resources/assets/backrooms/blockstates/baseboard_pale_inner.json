@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "backrooms:block/baseboard_pale_inner"
+    },
+    "facing=east": {
+      "model": "backrooms:block/baseboard_pale_inner",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "backrooms:block/baseboard_pale_inner",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "backrooms:block/baseboard_pale_inner",
+      "y": 270
+    }
+  }
+}

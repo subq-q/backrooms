@@ -21,7 +21,7 @@ public class ModBlocks {
 
     public static final Block WALL_CLEAN = register("wallpaper_clean", 0, SoundType.WOOD, 1.5f);
     public static final Block CARPET_CLEAN = register("carpet_clean", 0, SoundType.WOOL, 0.8f);
-    public static final Block LAMP_ON = register("lantern_on", 15, SoundType.GLASS, 0.5f);
+    public static final Block LAMP_ON = lamp("lantern_on", 15);
     public static final Block LAMP_OFF = register("lantern_off", 0, SoundType.GLASS, 0.5f);
     public static final Block CEILING_TILE = register("ceiling_tile", 0, SoundType.STONE, 1.0f);
     public static final Block WALL_PALE = register("wallpaper_pale", 0, SoundType.WOOD, 1.5f);
@@ -30,7 +30,7 @@ public class ModBlocks {
     public static final Block CARPET_DEEP = carpet("carpet_deep", 0.65f);
     public static final Block CARPET_STICKY = carpet("carpet_sticky", 0.6f);
     public static final Block CARPET_RED = carpet("carpet_red", 0.5f);
-    public static final Block LAMP_RED = register("lantern_red", 12, SoundType.GLASS, 0.5f);
+    public static final Block LAMP_RED = lamp("lantern_red", 12);
     public static final Block CEILING_RED = register("ceiling_red", 0, SoundType.STONE, 1.0f);
     public static final Block CARPET_PLUSH = carpet("carpet_plush", 1.0f);
     public static final Block CEILING_ARCH = register("ceiling_arch", 0, SoundType.STONE, 1.0f);
@@ -42,6 +42,18 @@ public class ModBlocks {
     /** Вдвое ниже обычного слоя: плавный переход на краю лужи. */
     public static final Block FLUID_THIN = registerBlock("fluid_layer_thin", new FluidLayerBlock(BlockBehaviour.Properties.of()
             .noCollission().noOcclusion().strength(0.1f).sound(SoundType.WET_GRASS), 2.5));
+    /** Плинтусы: ряд 0 жёлтый, 1 бледный, 2 красный; столбец 0 прямой, 1 внутренний угол, 2 внешний угол. */
+    public static final Block[][] BASEBOARD = new Block[3][3];
+    static {
+        String[] styles = {"yellow", "pale", "red"};
+        String[] kinds = {"straight", "inner", "outer"};
+        for (int i = 0; i < 3; i++) {
+            for (int j = 0; j < 3; j++) {
+                BASEBOARD[i][j] = registerBlock("baseboard_" + styles[i] + "_" + kinds[j], new BaseboardBlock(
+                        BlockBehaviour.Properties.of().strength(0.5f).sound(SoundType.WOOD).noOcclusion(), j));
+            }
+        }
+    }
     public static final Block ARCH_STAIR = registerBlock("wallpaper_pale_stairs",
             new StairBlock(WALL_PALE.defaultBlockState(), BlockBehaviour.Properties.ofFullCopy(WALL_PALE)));
 
@@ -54,6 +66,13 @@ public class ModBlocks {
         return registerBlock(name, new Block(BlockBehaviour.Properties.of()
                 .strength(strength).sound(sound).lightLevel(state -> light)
                 .emissiveRendering((state, level, pos) -> light > 0)));
+    }
+
+    private static Block lamp(String name, int defaultLevel) {
+        return registerBlock(name, new LampBlock(BlockBehaviour.Properties.of()
+                .strength(0.5f).sound(SoundType.GLASS)
+                .lightLevel(state -> state.getValue(LampBlock.LEVEL))
+                .emissiveRendering((state, level, pos) -> true), defaultLevel));
     }
 
     private static Block carpet(String name, float speed) {
