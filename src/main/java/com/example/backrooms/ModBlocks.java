@@ -34,6 +34,9 @@ public class ModBlocks {
     public static final Block CEILING_RED = register("ceiling_red", 0, SoundType.STONE, 1.0f);
     public static final Block CARPET_PLUSH = carpet("carpet_plush", 1.0f);
     public static final Block CEILING_ARCH = register("ceiling_arch", 0, SoundType.STONE, 1.0f);
+    /** Потолок внутри зоны темноты; DEPTH 1..4 = глубина внутри зоны. Клиент по нему плавно затемняет экран. */
+    public static final Block CEILING_DARK = registerBlock("ceiling_dark", new DarkCeilingBlock(
+            BlockBehaviour.Properties.of().strength(1.0f).sound(SoundType.STONE)));
     public static final Block PIT_WALL = register("pit_wall", 0, SoundType.WOOL, 1.0f);
     public static final Block ARCH_SILL = registerBlock("arch_trim_slab",
             new SlabBlock(BlockBehaviour.Properties.ofFullCopy(WALL_PALE)));

@@ -718,6 +718,13 @@ public class LevelZeroGenerator extends ChunkGenerator {
 
         // потолок: панели 2x2 раз в 6 блоков
         col[CEILING_Y] = (red == 2 ? ModBlocks.CEILING_RED : arch ? ModBlocks.CEILING_ARCH : ModBlocks.CEILING_TILE).defaultBlockState();
+        if (area(state, x, z) == AREA_BLACK) {
+            double sd = edgeDist(state, "blackout", 80, 0.30f, 10, 28, x, z);
+            if (sd < -1) {
+                col[CEILING_Y] = ModBlocks.CEILING_DARK.defaultBlockState()
+                        .setValue(DarkCeilingBlock.DEPTH, Math.min(4, 1 + (int) (-sd / 3)));
+            }
+        }
         if (lampSpot(x, z)) {
             boolean broken = lampBroken(state, x, z);
             Block lamp = broken ? ModBlocks.LAMP_OFF : red == 2 ? ModBlocks.LAMP_RED : ModBlocks.LAMP_ON;

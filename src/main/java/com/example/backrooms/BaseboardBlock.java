@@ -34,7 +34,7 @@ public class BaseboardBlock extends Block {
             for (double[] b : boxes) {
                 double[] r = b;
                 for (int i = 0; i < rot; i++) r = new double[]{16 - r[3], r[0], 16 - r[1], r[2]};
-                shape = Shapes.or(shape, Block.box(r[0], 0, r[1], r[2], 4, r[3]));
+                shape = Shapes.or(shape, Block.box(r[0], 0, r[1], r[2], 5, r[3]));
             }
             shapes[d.get2DDataValue()] = shape;
         }
