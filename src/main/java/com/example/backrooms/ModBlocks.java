@@ -32,7 +32,8 @@ public class ModBlocks {
     public static final Block CARPET_RED = carpet("carpet_red", 0.5f);
     public static final Block LAMP_RED = register("lantern_red", 12, SoundType.GLASS, 0.5f);
     public static final Block CEILING_RED = register("ceiling_red", 0, SoundType.STONE, 1.0f);
-    public static final Block CARPET_PLUSH = carpet("carpet_plush", 0.7f);
+    public static final Block CARPET_PLUSH = carpet("carpet_plush", 1.0f);
+    public static final Block CEILING_ARCH = register("ceiling_arch", 0, SoundType.STONE, 1.0f);
     public static final Block PIT_WALL = register("pit_wall", 0, SoundType.WOOL, 1.0f);
     public static final Block ARCH_SILL = registerBlock("arch_trim_slab",
             new SlabBlock(BlockBehaviour.Properties.ofFullCopy(WALL_PALE)));

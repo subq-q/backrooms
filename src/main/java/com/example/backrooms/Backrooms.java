@@ -27,6 +27,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.HashMap;
 import java.util.List;
@@ -43,6 +44,8 @@ public class Backrooms implements ModInitializer {
 
     /** Игроки, полностью вошедшие в красную комнату: {центр x, центр z, радиус}. */
     private static final Map<UUID, int[]> IN_RED = new HashMap<>();
+    /** Время (в 10-тиковых шагах), которое игрок провёл в мутной жидкости. */
+    private static final Map<UUID, Integer> IN_FLUID = new HashMap<>();
     /** Игроки, получившие первое предупреждение у красной комнаты. */
     private static final Map<UUID, Boolean> WARNED = new HashMap<>();
 
@@ -97,7 +100,7 @@ public class Backrooms implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount() % 10 != 0) return;
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                if (player.level().dimension() == LEVEL_0) redTick(player); else { IN_RED.remove(player.getUUID()); WARNED.remove(player.getUUID()); }
+                if (player.level().dimension() == LEVEL_0) { redTick(player); fluidTick(player); } else { IN_RED.remove(player.getUUID()); WARNED.remove(player.getUUID()); IN_FLUID.remove(player.getUUID()); }
                 if (player.level().dimension() == Level.OVERWORLD && player.isAlive()
                         && player.isInWall() && player.getRandom().nextFloat() < 0.25f) {
                     enter(player);
@@ -171,6 +174,23 @@ public class Backrooms implements ModInitializer {
                     }
                 }
             }
+        }
+    }
+
+    /** Если игрок 5 секунд барахтается в мутной жидкости, он думает вслух. */
+    private static void fluidTick(ServerPlayer player) {
+        UUID id = player.getUUID();
+        BlockState st = player.level().getBlockState(player.blockPosition());
+        if (!st.is(ModBlocks.FLUID_LAYER) && !st.is(ModBlocks.FLUID_THIN)) {
+            IN_FLUID.remove(id);
+            return;
+        }
+        int t = IN_FLUID.merge(id, 1, Integer::sum);
+        if (t == 10) {
+            Component thought = Component.literal("I need to jump harder to get out of this...")
+                    .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC);
+            player.sendSystemMessage(thought);
+            player.displayClientMessage(thought, true);
         }
     }
 

@@ -16,8 +16,10 @@ import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LightBlock;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -46,7 +48,7 @@ public class LevelZeroGenerator extends ChunkGenerator {
     public static volatile int innerRot = 0;
     public static volatile int outerRot = 0;
     // карнизы curbstone в арках: повороты подбираются командой /backrooms rot curbstraight|curbinner|curbouter, curbswap 1 меняет inner/outer местами
-    public static volatile int curbStraightRot = 0;
+    public static volatile int curbStraightRot = 2;
     public static volatile int curbInnerRot = 0;
     public static volatile int curbOuterRot = 0;
     public static volatile boolean curbSwap = false;
@@ -385,6 +387,32 @@ public class LevelZeroGenerator extends ChunkGenerator {
         return random(state, "lamp", Math.floorDiv(x, 6), Math.floorDiv(z, 6)).nextFloat() < off;
     }
 
+    /** Расстояние до края ближайшего пятна (отрицательное внутри); 999, если пятен рядом нет. Те же случайные числа, что в blob(). */
+    private static double edgeDist(RandomState state, String salt, int cell, float presence,
+                                   int rMin, int rMax, int x, int z) {
+        int cx = Math.floorDiv(x, cell), cz = Math.floorDiv(z, cell);
+        double best = 999;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                int gx = cx + dx, gz = cz + dz;
+                RandomSource r = random(state, salt, gx, gz);
+                if (r.nextFloat() >= presence) continue;
+                int centerX = gx * cell + r.nextInt(cell), centerZ = gz * cell + r.nextInt(cell);
+                int radius = rMin + r.nextInt(rMax - rMin + 1);
+                double dist = Math.sqrt((double) (x - centerX) * (x - centerX) + (double) (z - centerZ) * (z - centerZ));
+                best = Math.min(best, dist - radius);
+            }
+        }
+        return best;
+    }
+
+    /** Свет лампы: чем ближе к зоне темноты, тем слабее (15, 13, 10, 7, 3, потом лампы гаснут совсем). */
+    private static int lampLevel(RandomState state, int x, int z) {
+        int lampX = Math.floorDiv(x, 6) * 6 + 3, lampZ = Math.floorDiv(z, 6) * 6 + 3;
+        double sd = edgeDist(state, "blackout", 80, 0.30f, 10, 28, lampX, lampZ);
+        return sd < 8 ? 3 : sd < 16 ? 7 : sd < 26 ? 10 : sd < 36 ? 13 : 15;
+    }
+
     private static boolean hasLightBlock(RandomState state, int x, int z) {
         return lampSpot(x, z) && !lampBroken(state, x, z);
     }
@@ -542,21 +570,30 @@ public class LevelZeroGenerator extends ChunkGenerator {
                 && random(state, "fluid", Math.floorDiv(x, 12), Math.floorDiv(z, 12)).nextFloat() < 0.5f;
     }
 
-    /** Окно-арка в тонкой стене: 0 = нет, иначе позиция 1..3 в окне (+10, если стена идёт вдоль Z). */
+    /**
+     * Окно-арка в тонкой стене: -1 = нет, иначе позиция 0..4 в сегменте из 5 клеток
+     * (1..3 само окно, 0 и 4 боковые опоры), +10 если стена идёт вдоль Z.
+     * Окно есть, только если все 5 клеток сегмента ровные и тонкие.
+     */
     private static int archPart(RandomState state, int x, int z) {
-        boolean alongX = isWall(state, x - 1, z) && isWall(state, x + 1, z) && !isWall(state, x, z - 1) && !isWall(state, x, z + 1);
-        boolean alongZ = !alongX && isWall(state, x, z - 1) && isWall(state, x, z + 1) && !isWall(state, x - 1, z) && !isWall(state, x + 1, z);
-        if (!alongX && !alongZ) return 0;
-        int u = alongX ? x : z, perp = alongX ? z : x;
-        int local = Math.floorMod(u, 6);
-        if (local < 1 || local > 3) return 0;
-        int ax = alongX ? 1 : 0, az = alongX ? 0 : 1;
-        for (int k = -1; k <= 1; k += 2) {
-            int nx = x + k * ax, nz = z + k * az;
-            if (!isWall(state, nx, nz) || isWall(state, nx + az, nz + ax) || isWall(state, nx - az, nz - ax)) return 0;
+        for (int axis = 0; axis < 2; axis++) {
+            boolean alongX = axis == 0;
+            int u = alongX ? x : z, perp = alongX ? z : x;
+            int local = Math.floorMod(u, 6);
+            if (local > 4) continue;
+            int base = u - local;
+            boolean ok = true;
+            for (int k = 0; k < 5 && ok; k++) {
+                int cx = alongX ? base + k : x, cz = alongX ? z : base + k;
+                ok = isWall(state, cx, cz)
+                        && !isWall(state, cx + (alongX ? 0 : 1), cz + (alongX ? 1 : 0))
+                        && !isWall(state, cx - (alongX ? 0 : 1), cz - (alongX ? 1 : 0));
+            }
+            if (!ok) continue;
+            if (random(state, "archwin", Math.floorDiv(u, 6), perp * 2 + axis).nextFloat() >= 0.6f) continue;
+            return alongX ? local : local + 10;
         }
-        if (random(state, "archwin", Math.floorDiv(u, 6), perp * 2 + (alongX ? 0 : 1)).nextFloat() >= 0.6f) return 0;
-        return alongX ? local : local + 10;
+        return -1;
     }
 
     private static BlockState surface(RandomState state, int x, int z, int red, boolean arch) {
@@ -584,18 +621,23 @@ public class LevelZeroGenerator extends ChunkGenerator {
         if (wall) {
             BlockState wb = (red == 2 ? ModBlocks.WALL_RED : arch ? ModBlocks.WALL_PALE : ModBlocks.WALL_CLEAN).defaultBlockState();
             for (int y = FLOOR_Y + 1; y < CEILING_Y; y++) col[y] = wb;
-            int part = arch ? archPart(state, x, z) : 0;
-            if (part != 0) {
+            int part = arch ? archPart(state, x, z) : -1;
+            if (part >= 0) {
                 boolean zAxis = part >= 10;
                 int local = part % 10;
-                col[FLOOR_Y + 2] = ModBlocks.ARCH_SILL.defaultBlockState();
-                if (local == 2) {
-                    col[FLOOR_Y + 3] = Blocks.AIR.defaultBlockState();
+                if (local == 0 || local == 4) {
+                    // боковые опоры окна: две плиты карниза друг на друге
+                    col[FLOOR_Y + 2] = ModBlocks.ARCH_SILL.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.DOUBLE);
                 } else {
-                    Direction face = zAxis ? (local == 1 ? Direction.SOUTH : Direction.NORTH)
-                                           : (local == 1 ? Direction.EAST : Direction.WEST);
-                    col[FLOOR_Y + 3] = ModBlocks.ARCH_STAIR.defaultBlockState()
-                            .setValue(StairBlock.FACING, face).setValue(StairBlock.HALF, Half.TOP);
+                    col[FLOOR_Y + 2] = ModBlocks.ARCH_SILL.defaultBlockState();
+                    if (local == 2) {
+                        col[FLOOR_Y + 3] = Blocks.AIR.defaultBlockState();
+                    } else {
+                        Direction face = zAxis ? (local == 1 ? Direction.SOUTH : Direction.NORTH)
+                                               : (local == 1 ? Direction.EAST : Direction.WEST);
+                        col[FLOOR_Y + 3] = ModBlocks.ARCH_STAIR.defaultBlockState()
+                                .setValue(StairBlock.FACING, face).setValue(StairBlock.HALF, Half.TOP);
+                    }
                 }
             }
         } else if (isHole(state, x, z)) {
@@ -635,14 +677,14 @@ public class LevelZeroGenerator extends ChunkGenerator {
         }
 
         // потолок: панели 2x2 раз в 6 блоков
-        col[CEILING_Y] = (red == 2 ? ModBlocks.CEILING_RED : ModBlocks.CEILING_TILE).defaultBlockState();
+        col[CEILING_Y] = (red == 2 ? ModBlocks.CEILING_RED : arch ? ModBlocks.CEILING_ARCH : ModBlocks.CEILING_TILE).defaultBlockState();
         if (lampSpot(x, z)) {
             boolean broken = lampBroken(state, x, z);
             Block lamp = broken ? ModBlocks.LAMP_OFF : red == 2 ? ModBlocks.LAMP_RED : ModBlocks.LAMP_ON;
             col[CEILING_Y] = lamp.defaultBlockState();
             // под горящей лампой ставим невидимый блок света (15, в красных комнатах 12)
             if (!broken && col[CEILING_Y - 1].isAir()) {
-                col[CEILING_Y - 1] = Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, red == 2 ? 12 : 15);
+                col[CEILING_Y - 1] = Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, red == 2 ? 12 : lampLevel(state, x, z));
             }
         }
         col[CEILING_Y + 1] = Blocks.BEDROCK.defaultBlockState();
