@@ -43,6 +43,8 @@ public class Backrooms implements ModInitializer {
 
     /** Игроки, полностью вошедшие в красную комнату: {центр x, центр z, радиус}. */
     private static final Map<UUID, int[]> IN_RED = new HashMap<>();
+    /** Игроки, получившие первое предупреждение у красной комнаты. */
+    private static final Map<UUID, Boolean> WARNED = new HashMap<>();
 
     @Override
     public void onInitialize() {
@@ -77,6 +79,10 @@ public class Backrooms implements ModInitializer {
                                                         case "straight" -> LevelZeroGenerator.straightRot = steps;
                                                         case "inner" -> LevelZeroGenerator.innerRot = steps;
                                                         case "outer" -> LevelZeroGenerator.outerRot = steps;
+                                                        case "curbstraight" -> LevelZeroGenerator.curbStraightRot = steps;
+                                                        case "curbinner" -> LevelZeroGenerator.curbInnerRot = steps;
+                                                        case "curbouter" -> LevelZeroGenerator.curbOuterRot = steps;
+                                                        case "curbswap" -> LevelZeroGenerator.curbSwap = steps != 0;
                                                         default -> {
                                                             ctx.getSource().sendFailure(Component.literal("Тип: straight, inner или outer"));
                                                             return 0;
@@ -91,7 +97,7 @@ public class Backrooms implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount() % 10 != 0) return;
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                if (player.level().dimension() == LEVEL_0) redTick(player); else IN_RED.remove(player.getUUID());
+                if (player.level().dimension() == LEVEL_0) redTick(player); else { IN_RED.remove(player.getUUID()); WARNED.remove(player.getUUID()); }
                 if (player.level().dimension() == Level.OVERWORLD && player.isAlive()
                         && player.isInWall() && player.getRandom().nextFloat() < 0.25f) {
                     enter(player);
@@ -101,26 +107,52 @@ public class Backrooms implements ModInitializer {
     }
 
     /**
-     * Красная комната: тот, кто зашёл внутрь целиком, не может выйти. Пересекая границу ядра наружу,
-     * игрок попадает на противоположную сторону комнаты (замкнутая петля). Внутри действуют темнота и тошнота.
+     * Красная комната. Кольцо предупреждения: мысль игрока, тошнота и 3 секунды яда; если уйти, ничего не будет.
+     * Зашёл глубоко внутрь: выхода нет, бесконечные иссушение и тошнота до смерти, граница ядра замкнута в петлю.
      */
     private static void redTick(ServerPlayer player) {
+        UUID id = player.getUUID();
+        if (!player.isAlive()) {
+            IN_RED.remove(id);
+            WARNED.remove(id);
+            return;
+        }
         ServerLevel level = (ServerLevel) player.level();
         RandomState rs = level.getChunkSource().randomState();
         int px = player.getBlockX(), pz = player.getBlockZ();
         LevelZeroGenerator.Red room = LevelZeroGenerator.redRoomAt(rs, px, pz);
-        if (room != null) {
+        boolean trapped = IN_RED.containsKey(id);
+        boolean exempt = player.isCreative() || player.isSpectator();
+        if (room != null && !exempt && !trapped) {
             double d = Math.hypot(px - room.cx(), pz - room.cz());
-            if (d < room.r()) {
-                player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 100, 0, false, false));
-                if (player.getRandom().nextFloat() < 0.08f) {
-                    player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 100, 0, false, false));
-                }
-                if (d < room.r() - 5) IN_RED.put(player.getUUID(), new int[]{room.cx(), room.cz(), room.r()});
+            if (!WARNED.containsKey(id)) {
+                WARNED.put(id, true);
+                Component thought = Component.literal("I need to leave this place... it is not safe.")
+                        .withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC);
+                player.sendSystemMessage(thought);
+                player.displayClientMessage(thought, true);
+                player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 200, 0, false, true));
+                player.addEffect(new MobEffectInstance(MobEffects.POISON, 60, 0, false, true));
             }
+            if (d < room.r() - 6) {
+                IN_RED.put(id, new int[]{room.cx(), room.cz(), room.r()});
+                trapped = true;
+                Component thought = Component.literal("I can not leave anymore...")
+                        .withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC);
+                player.sendSystemMessage(thought);
+                player.displayClientMessage(thought, true);
+            }
+        } else if (room == null && !trapped) {
+            WARNED.remove(id);
         }
-        int[] saved = IN_RED.get(player.getUUID());
-        if (saved == null) return;
+        if (!trapped) return;
+        if (!player.hasEffect(MobEffects.WITHER)) {
+            player.addEffect(new MobEffectInstance(MobEffects.WITHER, MobEffectInstance.INFINITE_DURATION, 0, false, true));
+        }
+        if (!player.hasEffect(MobEffects.CONFUSION)) {
+            player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, MobEffectInstance.INFINITE_DURATION, 0, false, true));
+        }
+        int[] saved = IN_RED.get(id);
         double dx = px - saved[0], dz = pz - saved[1];
         double d = Math.sqrt(dx * dx + dz * dz);
         if (d <= saved[2] || d < 1) return;

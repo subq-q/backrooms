@@ -12,15 +12,16 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** Мутная жидкость по лодыжку в углублениях зон темноты: без коллизии, слегка замедляет. */
 public class FluidLayerBlock extends Block {
-    private static final VoxelShape SHAPE = Block.box(0, 0, 0, 16, 5, 16);
+    private final VoxelShape shape;
 
-    public FluidLayerBlock(Properties properties) {
+    public FluidLayerBlock(Properties properties, double height) {
         super(properties);
+        this.shape = Block.box(0, 0, 0, 16, height, 16);
     }
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SHAPE;
+        return shape;
     }
 
     @Override

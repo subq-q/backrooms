@@ -30,11 +30,17 @@ public class ModBlocks {
     public static final Block CARPET_DEEP = carpet("carpet_deep", 0.65f);
     public static final Block CARPET_STICKY = carpet("carpet_sticky", 0.6f);
     public static final Block CARPET_RED = carpet("carpet_red", 0.5f);
+    public static final Block LAMP_RED = register("lantern_red", 12, SoundType.GLASS, 0.5f);
+    public static final Block CEILING_RED = register("ceiling_red", 0, SoundType.STONE, 1.0f);
+    public static final Block CARPET_PLUSH = carpet("carpet_plush", 0.7f);
     public static final Block PIT_WALL = register("pit_wall", 0, SoundType.WOOL, 1.0f);
     public static final Block ARCH_SILL = registerBlock("arch_trim_slab",
             new SlabBlock(BlockBehaviour.Properties.ofFullCopy(WALL_PALE)));
     public static final Block FLUID_LAYER = registerBlock("fluid_layer", new FluidLayerBlock(BlockBehaviour.Properties.of()
-            .noCollission().noOcclusion().strength(0.1f).sound(SoundType.WET_GRASS)));
+            .noCollission().noOcclusion().strength(0.1f).sound(SoundType.WET_GRASS), 5));
+    /** Вдвое ниже обычного слоя: плавный переход на краю лужи. */
+    public static final Block FLUID_THIN = registerBlock("fluid_layer_thin", new FluidLayerBlock(BlockBehaviour.Properties.of()
+            .noCollission().noOcclusion().strength(0.1f).sound(SoundType.WET_GRASS), 2.5));
     public static final Block ARCH_STAIR = registerBlock("wallpaper_pale_stairs",
             new StairBlock(WALL_PALE.defaultBlockState(), BlockBehaviour.Properties.ofFullCopy(WALL_PALE)));
 
