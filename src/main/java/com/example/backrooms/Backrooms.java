@@ -67,7 +67,7 @@ public class Backrooms implements ModInitializer {
                         }))
                         .then(Commands.literal("locate")
                                 .then(Commands.argument("type", StringArgumentType.word())
-                                        .suggests((c, b) -> SharedSuggestionProvider.suggest(List.of("arch", "pillars", "holes", "red"), b))
+                                        .suggests((c, b) -> SharedSuggestionProvider.suggest(List.of("arch", "pillars", "cross", "holes", "red", "vast", "absurd"), b))
                                         .executes(ctx -> locate(ctx.getSource(), StringArgumentType.getString(ctx, "type"), false))
                                         .then(Commands.literal("tp")
                                                 .executes(ctx -> locate(ctx.getSource(), StringArgumentType.getString(ctx, "type"), true)))))
@@ -202,8 +202,8 @@ public class Backrooms implements ModInitializer {
             source.sendFailure(Component.literal("Level 0 is not loaded"));
             return 0;
         }
-        if (!List.of("arch", "pillars", "holes", "red").contains(type)) {
-            source.sendFailure(Component.literal("Types: arch, pillars, holes, red"));
+        if (!List.of("arch", "pillars", "cross", "holes", "red", "vast", "absurd").contains(type)) {
+            source.sendFailure(Component.literal("Types: arch, pillars, cross, holes, red, vast, absurd"));
             return 0;
         }
         boolean inside = player.level().dimension() == LEVEL_0;
@@ -226,12 +226,13 @@ public class Backrooms implements ModInitializer {
     }
 
     private static void teleportNear(ServerPlayer player, ServerLevel level, int tx, int tz) {
-        int y = LevelZeroGenerator.FLOOR_Y + 1;
+        var rs = level.getChunkSource().randomState();
         for (int r = 0; r <= 24; r++) {
             for (int ox = -r; ox <= r; ox++) {
                 for (int oz = -r; oz <= r; oz++) {
                     if (Math.max(Math.abs(ox), Math.abs(oz)) != r) continue;
                     level.getChunk((tx + ox) >> 4, (tz + oz) >> 4);
+                    int y = LevelZeroGenerator.floorAt(rs, tx + ox, tz + oz) + 1;
                     BlockPos p = new BlockPos(tx + ox, y, tz + oz);
                     if (free(level, p) && free(level, p.east()) && free(level, p.south())) {
                         player.teleportTo(level, p.getX() + 0.5, y, p.getZ() + 0.5, player.getYRot(), player.getXRot());
@@ -247,11 +248,12 @@ public class Backrooms implements ModInitializer {
         ServerLevel level = player.getServer().getLevel(LEVEL_0);
         if (level == null) return;
         RandomSource rnd = player.getRandom();
-        int y = LevelZeroGenerator.FLOOR_Y + 1;
+        var rs = level.getChunkSource().randomState();
         for (int i = 0; i < 300; i++) {
             int x = rnd.nextInt(4000) - 2000;
             int z = rnd.nextInt(4000) - 2000;
             level.getChunk(x >> 4, z >> 4); // сгенерировать чанк
+            int y = LevelZeroGenerator.floorAt(rs, x, z) + 1;
             BlockPos p = new BlockPos(x, y, z);
             if (free(level, p) && free(level, p.east()) && free(level, p.south()) && free(level, p.east().south())) {
                 player.teleportTo(level, x + 0.5, y, z + 0.5, player.getYRot(), player.getXRot());

@@ -6,7 +6,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "backrooms:wallpaper_pale_stairs"
+          "name": "backrooms:arch_tile"
         }
       ],
       "conditions": [

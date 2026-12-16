@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/inner_stairs",
-  "textures": {
-    "bottom": "backrooms:block/wallpaper_pale",
-    "top": "backrooms:block/wallpaper_pale",
-    "side": "backrooms:block/wallpaper_pale"
-  }
-}

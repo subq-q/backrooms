@@ -41,7 +41,10 @@ public class LevelZeroGenerator extends ChunkGenerator {
                     .apply(instance, LevelZeroGenerator::new));
 
     public static final int FLOOR_Y = 64;
-    private static final int CEILING_Y = FLOOR_Y + 5; // 4 блока воздуха между полом и потолком
+    private static final int CEILING_Y = FLOOR_Y + 5;
+    /** Запас колонки под рельеф Absurd_Relief: пол вниз до 11, потолок вверх до 14 блоков. */
+    private static final int RELIEF_DOWN = 11, RELIEF_UP = 14, TOP = CEILING_Y + 2 + RELIEF_UP;
+     // 4 блока воздуха между полом и потолком
 
     // ---- Настройки поворота плинтусов Aesthetic Edges (0..3 шага по 90 градусов) ----
     public static volatile int straightRot = 2;
@@ -192,8 +195,13 @@ public class LevelZeroGenerator extends ChunkGenerator {
             return Math.floorMod(x, 9) < 3 && Math.floorMod(z, 9) < 3
                     && random(state, "pil9", Math.floorDiv(x, 9), Math.floorDiv(z, 9)).nextFloat() < 0.92f;
         }
-        if (area(state, x, z) == AREA_HOLE) return false;   // зал с ямами: стен нет
+        int ar = area(state, x, z);
+        if (ar == AREA_CROSS) return crossWall(state, x, z);
+        if (ar == AREA_VAST) return vastWall(state, x, z);
+        if (ar == AREA_HOLE) return false;   // зал с ямами: стен нет
         int zone = zone(state, x, z);
+        // залы с колоннами не заходят на особые области
+        if (zone == HALL && ar != AREA_NONE && ar != AREA_BLACK) zone = NORMAL;
         int bx = Math.floorMod(x, REGION), bz = Math.floorMod(z, REGION);
         if (zone == HALL) return hallWall(state, x, z, bx, bz);
 
@@ -480,6 +488,9 @@ public class LevelZeroGenerator extends ChunkGenerator {
             case "arch": return area(state, x, z) == AREA_ARCH && archField(state, x, z) > 0.25f;
             case "pillars": return area(state, x, z) == AREA_PILLAR && pillarField(state, x, z) > 0.3f;
             case "holes": return area(state, x, z) == AREA_HOLE && holeField(state, x, z) > 0.3f;
+            case "vast": return blob(state, "vast", 160, 0.06f, 50, 90, x, z) > 0.3f && area(state, x, z) == AREA_VAST;
+            case "absurd": return blob(state, "absurd", 160, 0.025f, 40, 70, x, z) > 0.3f && area(state, x, z) == AREA_ABSURD;
+            case "cross": return blob(state, "crossfield", 192, 0.17f, 40, 70, x, z) > 0.3f && area(state, x, z) == AREA_CROSS;
             case "red": {
                 Red red = redRoomAt(state, x, z);
                 return red != null && Math.hypot(x - red.cx(), z - red.cz()) < red.r() * 0.7;
@@ -518,9 +529,9 @@ public class LevelZeroGenerator extends ChunkGenerator {
         return a == AREA_RED_CORE ? 2 : a == AREA_RED_HALO ? 1 : 0;
     }
 
-    // ---- непересекающиеся области: приоритет красная > арка > поля колонн > ямы > темнота, между ними зазор 8 блоков
+    // ---- непересекающиеся области: красная > vast > absurd > арка > колонны > кресты > ямы > темнота, между ними зазор 8 блоков
     private static final int AREA_NONE = 0, AREA_RED_HALO = 1, AREA_RED_CORE = 2, AREA_ARCH = 3,
-            AREA_PILLAR = 4, AREA_HOLE = 5, AREA_BLACK = 6;
+            AREA_PILLAR = 4, AREA_HOLE = 5, AREA_BLACK = 6, AREA_VAST = 7, AREA_ABSURD = 8, AREA_CROSS = 9;
     private static final double MARGIN = 8;
 
     private static final class AreaCache {
@@ -552,17 +563,88 @@ public class LevelZeroGenerator extends ChunkGenerator {
         int red = redLevelRaw(state, x, z);
         if (red > 0) return red == 2 ? AREA_RED_CORE : AREA_RED_HALO;
         if (edgeDist(state, "redroom", 160, 0.06f, 28, 44, x, z) - 20 < MARGIN) return AREA_NONE;
-        double d = edgeDist(state, "arch", 96, 0.22f, 26, 46, x, z);
+        double d = edgeDist(state, "vast", 160, 0.06f, 50, 90, x, z);
+        if (d < 0) return AREA_VAST;
+        if (d < MARGIN) return AREA_NONE;
+        d = edgeDist(state, "absurd", 160, 0.025f, 40, 70, x, z);
+        if (d < 0) return AREA_ABSURD;
+        if (d < MARGIN) return AREA_NONE;
+        d = edgeDist(state, "arch", 96, 0.22f, 26, 46, x, z);
         if (d < 0) return AREA_ARCH;
         if (d < MARGIN) return AREA_NONE;
         d = edgeDist(state, "pillarfield", 192, 0.18f, 34, 64, x, z);
         if (d < 0) return AREA_PILLAR;
+        if (d < MARGIN) return AREA_NONE;
+        d = edgeDist(state, "crossfield", 192, 0.17f, 40, 70, x, z);
+        if (d < 0) return AREA_CROSS;
         if (d < MARGIN) return AREA_NONE;
         d = edgeDist(state, "holes", 96, 0.22f, 10, 20, x, z);
         if (d < 0) return AREA_HOLE;
         if (d < MARGIN) return AREA_NONE;
         d = edgeDist(state, "blackout", 80, 0.30f, 10, 28, x, z);
         return d < 0 ? AREA_BLACK : AREA_NONE;
+    }
+
+    /** Большие кресты 3 блока толщиной и 11 длиной, решётка с шагом 14. */
+    private static boolean crossWall(RandomState state, int x, int z) {
+        int lx = Math.floorMod(x, 14), lz = Math.floorMod(z, 14);
+        boolean bar = (lx >= 5 && lx <= 7 && lz >= 1 && lz <= 11) || (lz >= 5 && lz <= 7 && lx >= 1 && lx <= 11);
+        return bar && random(state, "cross14", Math.floorDiv(x, 14), Math.floorDiv(z, 14)).nextFloat() < 0.9f;
+    }
+
+    /** Vast Space: открытое пространство, внутри 2-3 одиночные прямые стены (длина 10..32). */
+    private static boolean vastWall(RandomState state, int x, int z) {
+        int cell = 160, gx0 = Math.floorDiv(x, cell), gz0 = Math.floorDiv(z, cell);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                int gx = gx0 + dx, gz = gz0 + dz;
+                RandomSource r = random(state, "vast", gx, gz);
+                if (r.nextFloat() >= 0.06f) continue;
+                int cx = gx * cell + r.nextInt(cell), cz = gz * cell + r.nextInt(cell);
+                int radius = 50 + r.nextInt(41);
+                if (Math.hypot(x - cx, z - cz) > radius) continue;
+                RandomSource w = random(state, "vastwall", gx, gz);
+                int n = 2 + w.nextInt(2);
+                for (int i = 0; i < n; i++) {
+                    boolean alongX = w.nextBoolean();
+                    int len = 10 + w.nextInt(23);
+                    int perpPos = (alongX ? cz : cx) + (int) ((w.nextFloat() - 0.5f) * radius);
+                    int u0 = (alongX ? cx : cz) + (int) ((w.nextFloat() - 0.5f) * radius * 0.8f) - len / 2;
+                    int u = alongX ? x : z, p = alongX ? z : x;
+                    if (p == perpPos && u >= u0 && u < u0 + len) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Сглаженный шум 0..1 с шагом scale блоков. */
+    private static double vnoise(RandomState state, String salt, int x, int z, int scale) {
+        double fx = (double) x / scale, fz = (double) z / scale;
+        int ix = (int) Math.floor(fx), iz = (int) Math.floor(fz);
+        double tx = fx - ix, tz = fz - iz;
+        tx = tx * tx * (3 - 2 * tx);
+        tz = tz * tz * (3 - 2 * tz);
+        double a = random(state, salt, ix, iz).nextFloat(), b = random(state, salt, ix + 1, iz).nextFloat();
+        double c = random(state, salt, ix, iz + 1).nextFloat(), d = random(state, salt, ix + 1, iz + 1).nextFloat();
+        return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
+    }
+
+    /** Absurd_Relief: {сдвиг пола, сдвиг потолка}; к краю области плавно затухает в 0, потолок не ниже пола + 4 воздуха. */
+    private static int[] relief(RandomState state, int x, int z) {
+        if (area(state, x, z) != AREA_ABSURD) return new int[]{0, 0};
+        double sd = edgeDist(state, "absurd", 160, 0.025f, 40, 70, x, z);
+        double amp = Math.min(1.0, Math.max(0.0, -sd / 10.0));
+        double f = (vnoise(state, "rf1", x, z, 12) - 0.5) * 20 + (vnoise(state, "rf2", x, z, 6) - 0.5) * 6;
+        double c = (vnoise(state, "rc1", x, z, 11) - 0.5) * 20 + (vnoise(state, "rc2", x, z, 5) - 0.5) * 6 + 3;
+        int fo = Math.max(-RELIEF_DOWN, Math.min(RELIEF_DOWN, (int) Math.round(f * amp)));
+        int co = Math.max(-RELIEF_DOWN, Math.min(RELIEF_UP, (int) Math.round(c * amp)));
+        return new int[]{fo, Math.max(co, fo)};
+    }
+
+    /** Высота пола в точке (для телепорта). */
+    public static int floorAt(RandomState state, int x, int z) {
+        return FLOOR_Y + relief(state, x, z)[0];
     }
 
     /** Пустые залы с решёткой ям: {значение, вариант}; вариант 0 = крупные ямы 3x3. */
@@ -610,30 +692,97 @@ public class LevelZeroGenerator extends ChunkGenerator {
                 && random(state, "fluid", Math.floorDiv(x, 12), Math.floorDiv(z, 12)).nextFloat() < 0.5f;
     }
 
+    private static final int ST_ARCADE = 0, ST_WINDOW = 1, ST_GRAND = 2, ST_DOOR = 3, ST_SLIT = 4;
+
+    /** Подходит ли отрезок стены: все клетки стена и тонкие (по бокам нет стен). */
+    private static boolean thinRun(RandomState state, boolean alongX, int from, int len, int perp) {
+        for (int k = 0; k < len; k++) {
+            int cx = alongX ? from + k : perp, cz = alongX ? perp : from + k;
+            if (!isWall(state, cx, cz)) return false;
+            if (isWall(state, cx + (alongX ? 0 : 1), cz + (alongX ? 1 : 0))
+                    || isWall(state, cx - (alongX ? 0 : 1), cz - (alongX ? 1 : 0))) return false;
+        }
+        return true;
+    }
+
+    /** Стиль сегмента стены (6 клеток): доминирующий стиль задаёт вариант арочной зоны. -1 = простая стена. */
+    private static int archStyle(RandomState state, int bx, int bz, float r1, float r2) {
+        int variant = (int) blobV(state, "arch", 96, 0.22f, 26, 46, bx, bz)[1];
+        int dom = switch (variant) {
+            case 0 -> ST_ARCADE;
+            case 1 -> ST_WINDOW;
+            case 2 -> ST_GRAND;
+            case 3 -> r2 < 0.5f ? ST_DOOR : ST_SLIT;
+            default -> (int) (r2 * 5) % 5;
+        };
+        if (r1 < 0.12f) return -1;
+        if (r1 < 0.72f) return dom;
+        return (int) (r2 * 5) % 5;
+    }
+
     /**
-     * Окно-арка в тонкой стене: -1 = нет, иначе позиция 0..4 в сегменте из 5 клеток
-     * (1..3 само окно, 0 и 4 боковые опоры), +10 если стена идёт вдоль Z.
-     * Окно есть, только если все 5 клеток сегмента ровные и тонкие.
+     * Арка в тонкой стене: -1 = нет, иначе (стиль << 8) | (стена вдоль Z ? 128 : 0) | позиция 0..5 в сегменте из 6 клеток.
+     * Аркада и окна занимают тройки клеток, остальные стили весь сегмент.
      */
-    private static int archPart(RandomState state, int x, int z) {
+    private static int archInfo(RandomState state, int x, int z) {
         for (int axis = 0; axis < 2; axis++) {
             boolean alongX = axis == 0;
             int u = alongX ? x : z, perp = alongX ? z : x;
-            int local = Math.floorMod(u, 6);
-            if (local > 4) continue;
-            int base = u - local;
-            boolean ok = true;
-            for (int k = 0; k < 5 && ok; k++) {
-                int cx = alongX ? base + k : x, cz = alongX ? z : base + k;
-                ok = isWall(state, cx, cz)
-                        && !isWall(state, cx + (alongX ? 0 : 1), cz + (alongX ? 1 : 0))
-                        && !isWall(state, cx - (alongX ? 0 : 1), cz - (alongX ? 1 : 0));
-            }
-            if (!ok) continue;
-            if (random(state, "archwin", Math.floorDiv(u, 6), perp * 2 + axis).nextFloat() >= 0.6f) continue;
-            return alongX ? local : local + 10;
+            int seg = Math.floorDiv(u, 6), base = seg * 6, local = u - base;
+            RandomSource r = random(state, "archsty", seg, perp * 2 + axis);
+            float r1 = r.nextFloat(), r2 = r.nextFloat();
+            int style = archStyle(state, alongX ? base : x, alongX ? z : base, r1, r2);
+            if (style < 0) continue;
+            int from = style <= ST_WINDOW ? base + (local / 3) * 3 : base;
+            int len = style <= ST_WINDOW ? 3 : 6;
+            if (!thinRun(state, alongX, from, len, perp)) continue;
+            return (style << 8) | (alongX ? 0 : 128) | local;
         }
         return -1;
+    }
+
+    private static BlockState tile(int id, boolean left, boolean zAxis) {
+        Direction f = zAxis ? (left ? Direction.EAST : Direction.WEST) : (left ? Direction.NORTH : Direction.SOUTH);
+        return ModBlocks.ARCH_TILE.defaultBlockState()
+                .setValue(ArchTileBlock.TILE, id).setValue(ArchTileBlock.FACING, f);
+    }
+
+    /** Вырезает арку в колонке стены; fy = высота пола (ряды стены: fy+1..fy+4). */
+    private static void applyArch(BlockState[] col, int style, boolean zAxis, int local, int fy) {
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState trim = ModBlocks.ARCH_SILL.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.DOUBLE);
+        int r1 = fy + 1, r2 = fy + 2, r3 = fy + 3, r4 = fy + 4;
+        switch (style) {
+            case ST_ARCADE, ST_WINDOW -> {
+                int k = local % 3;
+                if (k == 0) { col[r3] = trim; return; }      // пилон с поясом на уровне пят арки
+                col[r3] = tile(0, k == 1, zAxis);
+                if (style == ST_ARCADE) { col[r1] = air; col[r2] = air; }
+                else col[r2] = ModBlocks.ARCH_SILL.defaultBlockState();   // подоконник
+            }
+            case ST_GRAND -> {
+                if (local == 0 || local == 5) { col[r2] = trim; return; }
+                boolean left = local <= 2;
+                int inner = (local == 2 || local == 3) ? 1 : 0;
+                col[r1] = air;
+                col[r2] = tile(1 + inner, left, zAxis);
+                col[r3] = tile(3 + inner, left, zAxis);
+            }
+            case ST_DOOR -> {
+                if (local == 1 || local == 4) { col[r4] = trim; return; }
+                if (local == 2 || local == 3) {
+                    col[r1] = air; col[r2] = air; col[r3] = air;
+                    col[r4] = tile(0, local == 2, zAxis);
+                }
+            }
+            case ST_SLIT -> {
+                if (local == 1 || local == 4) {
+                    col[r2] = air; col[r3] = air;
+                    col[r4] = tile(5, true, zAxis);
+                }
+            }
+            default -> { }
+        }
     }
 
     private static BlockState surface(RandomState state, int x, int z, int red, boolean arch) {
@@ -649,8 +798,13 @@ public class LevelZeroGenerator extends ChunkGenerator {
     // ------------------------------------------------------------------ колонка блоков
 
     private BlockState[] column(RandomState state, int x, int z) {
-        BlockState[] col = new BlockState[CEILING_Y + 2];
+        BlockState[] col = new BlockState[TOP];
         Arrays.fill(col, Blocks.AIR.defaultBlockState());
+        boolean absurd = area(state, x, z) == AREA_ABSURD;
+        int[] rel = relief(state, x, z);
+        // в Absurd_Relief у каждой колонки свои пол и потолок; локальные переменные затеняют константы класса
+        final int FLOOR_Y = LevelZeroGenerator.FLOOR_Y + rel[0];
+        final int CEILING_Y = LevelZeroGenerator.CEILING_Y + rel[1];
         boolean wall = isWall(state, x, z);
         int red = redLevel(state, x, z);
         boolean arch = red == 0 && archZone(state, x, z);
@@ -661,25 +815,10 @@ public class LevelZeroGenerator extends ChunkGenerator {
         if (wall) {
             BlockState wb = (red == 2 ? ModBlocks.WALL_RED : arch ? ModBlocks.WALL_PALE : ModBlocks.WALL_CLEAN).defaultBlockState();
             for (int y = FLOOR_Y + 1; y < CEILING_Y; y++) col[y] = wb;
-            int part = arch ? archPart(state, x, z) : -1;
-            if (part >= 0) {
-                boolean zAxis = part >= 10;
-                int local = part % 10;
-                if (local == 0 || local == 4) {
-                    // боковые опоры окна: две плиты карниза друг на друге
-                    col[FLOOR_Y + 2] = ModBlocks.ARCH_SILL.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.DOUBLE);
-                } else {
-                    col[FLOOR_Y + 2] = ModBlocks.ARCH_SILL.defaultBlockState();
-                    if (local == 2) {
-                        col[FLOOR_Y + 3] = Blocks.AIR.defaultBlockState();
-                    } else {
-                        Direction face = zAxis ? (local == 1 ? Direction.SOUTH : Direction.NORTH)
-                                               : (local == 1 ? Direction.EAST : Direction.WEST);
-                        col[FLOOR_Y + 3] = ModBlocks.ARCH_STAIR.defaultBlockState()
-                                .setValue(StairBlock.FACING, face).setValue(StairBlock.HALF, Half.TOP);
-                    }
-                }
-            }
+            int part = arch ? archInfo(state, x, z) : -1;
+            if (part >= 0) applyArch(col, part >> 8, (part & 128) != 0, part & 127, FLOOR_Y);
+        } else if (absurd) {
+            // рельеф: без плинтусов, ям и луж
         } else if (isHole(state, x, z)) {
             // шахта вниз; на дне чёрный бетон с чёрными шипами разной высоты
             col[FLOOR_Y - 1] = Blocks.AIR.defaultBlockState();
@@ -736,6 +875,14 @@ public class LevelZeroGenerator extends ChunkGenerator {
             }
         }
         col[CEILING_Y + 1] = Blocks.BEDROCK.defaultBlockState();
+        if (absurd) {
+            // боковые стенки обрывов: пол из ковра вниз до самой низкой возможной отметки, потолок из плит вверх до самого верха
+            int low = LevelZeroGenerator.FLOOR_Y - RELIEF_DOWN - 1;
+            for (int y = 0; y < low; y++) col[y] = Blocks.BEDROCK.defaultBlockState();
+            for (int y = low; y < FLOOR_Y; y++) col[y] = ModBlocks.CARPET_CLEAN.defaultBlockState();
+            for (int y = CEILING_Y + 1; y < TOP - 1; y++) col[y] = ModBlocks.CEILING_TILE.defaultBlockState();
+            col[TOP - 1] = Blocks.BEDROCK.defaultBlockState();
+        }
         return col;
     }
 
@@ -761,7 +908,7 @@ public class LevelZeroGenerator extends ChunkGenerator {
 
     @Override
     public int getBaseHeight(int x, int z, Heightmap.Types type, LevelHeightAccessor level, RandomState state) {
-        return CEILING_Y + 2;
+        return TOP;
     }
 
     @Override

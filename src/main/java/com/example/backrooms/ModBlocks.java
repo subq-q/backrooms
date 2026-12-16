@@ -57,8 +57,9 @@ public class ModBlocks {
             }
         }
     }
-    public static final Block ARCH_STAIR = registerBlock("wallpaper_pale_stairs",
-            new StairBlock(WALL_PALE.defaultBlockState(), BlockBehaviour.Properties.ofFullCopy(WALL_PALE)));
+    /** Круглая арка: плитки с вырезом по окружности (TILE 0..5), FACING задаёт сторону. */
+    public static final Block ARCH_TILE = registerBlock("arch_tile",
+            new ArchTileBlock(BlockBehaviour.Properties.ofFullCopy(WALL_PALE).noOcclusion()));
 
     /** Износ стен: тонкие панели на стене, 3 стадии. */
     public static final Block[] WALL_DECAY = { wallDecay("wall_decay_1"), wallDecay("wall_decay_2"), wallDecay("wall_decay_3") };

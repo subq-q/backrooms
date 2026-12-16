@@ -1,0 +1,94 @@
+{
+  "variants": {
+    "facing=north,tile=0": {
+      "model": "backrooms:block/arch_tile_0"
+    },
+    "facing=east,tile=0": {
+      "model": "backrooms:block/arch_tile_0",
+      "y": 90
+    },
+    "facing=south,tile=0": {
+      "model": "backrooms:block/arch_tile_0",
+      "y": 180
+    },
+    "facing=west,tile=0": {
+      "model": "backrooms:block/arch_tile_0",
+      "y": 270
+    },
+    "facing=north,tile=1": {
+      "model": "backrooms:block/arch_tile_1"
+    },
+    "facing=east,tile=1": {
+      "model": "backrooms:block/arch_tile_1",
+      "y": 90
+    },
+    "facing=south,tile=1": {
+      "model": "backrooms:block/arch_tile_1",
+      "y": 180
+    },
+    "facing=west,tile=1": {
+      "model": "backrooms:block/arch_tile_1",
+      "y": 270
+    },
+    "facing=north,tile=2": {
+      "model": "backrooms:block/arch_tile_2"
+    },
+    "facing=east,tile=2": {
+      "model": "backrooms:block/arch_tile_2",
+      "y": 90
+    },
+    "facing=south,tile=2": {
+      "model": "backrooms:block/arch_tile_2",
+      "y": 180
+    },
+    "facing=west,tile=2": {
+      "model": "backrooms:block/arch_tile_2",
+      "y": 270
+    },
+    "facing=north,tile=3": {
+      "model": "backrooms:block/arch_tile_3"
+    },
+    "facing=east,tile=3": {
+      "model": "backrooms:block/arch_tile_3",
+      "y": 90
+    },
+    "facing=south,tile=3": {
+      "model": "backrooms:block/arch_tile_3",
+      "y": 180
+    },
+    "facing=west,tile=3": {
+      "model": "backrooms:block/arch_tile_3",
+      "y": 270
+    },
+    "facing=north,tile=4": {
+      "model": "backrooms:block/arch_tile_4"
+    },
+    "facing=east,tile=4": {
+      "model": "backrooms:block/arch_tile_4",
+      "y": 90
+    },
+    "facing=south,tile=4": {
+      "model": "backrooms:block/arch_tile_4",
+      "y": 180
+    },
+    "facing=west,tile=4": {
+      "model": "backrooms:block/arch_tile_4",
+      "y": 270
+    },
+    "facing=north,tile=5": {
+      "model": "backrooms:block/arch_tile_5"
+    },
+    "facing=east,tile=5": {
+      "model": "backrooms:block/arch_tile_5",
+      "y": 90
+    },
+    "facing=south,tile=5": {
+      "model": "backrooms:block/arch_tile_5",
+      "y": 180
+    },
+    "facing=west,tile=5": {
+      "model": "backrooms:block/arch_tile_5",
+      "y": 270
+    }
+  }
+}
