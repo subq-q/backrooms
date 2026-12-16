@@ -449,7 +449,7 @@ public class LevelZeroGenerator extends ChunkGenerator {
     }
 
     private static float archField(RandomState state, int x, int z) {
-        return blob(state, "arch", 96, 0.22f, 26, 46, x, z);
+        return blob(state, "arch", 96, 0.15f, 26, 46, x, z);
     }
 
     /** Арочные зоны: бледные стены с арочными окнами и глубоким ковром. */
@@ -566,7 +566,7 @@ public class LevelZeroGenerator extends ChunkGenerator {
         d = edgeDist(state, "absurd", 160, 0.010f, 24, 42, x, z);
         if (d < 0) return AREA_ABSURD;
         if (d < MARGIN) return AREA_NONE;
-        d = edgeDist(state, "arch", 96, 0.22f, 26, 46, x, z);
+        d = edgeDist(state, "arch", 96, 0.15f, 26, 46, x, z);
         if (d < 0) return AREA_ARCH;
         if (d < MARGIN) return AREA_NONE;
         d = edgeDist(state, "pillarfield", 192, 0.18f, 34, 64, x, z);
@@ -750,19 +750,21 @@ public class LevelZeroGenerator extends ChunkGenerator {
     private static final int ST_ARCADE = 0, ST_WINDOW = 1, ST_GRAND = 2, ST_DOOR = 3, ST_SLIT = 4;
 
     /** Подходит ли отрезок стены: все клетки стена и тонкие (по бокам нет стен). */
-    private static boolean thinRun(RandomState state, boolean alongX, int from, int len, int perp) {
+    private static boolean thinRun(RandomState state, boolean alongX, int from, int len, int perp, int clear) {
         for (int k = 0; k < len; k++) {
             int cx = alongX ? from + k : perp, cz = alongX ? perp : from + k;
             if (!isWall(state, cx, cz)) return false;
-            if (isWall(state, cx + (alongX ? 0 : 1), cz + (alongX ? 1 : 0))
-                    || isWall(state, cx - (alongX ? 0 : 1), cz - (alongX ? 1 : 0))) return false;
+            for (int c = 1; c <= clear; c++) {
+                if (isWall(state, cx + (alongX ? 0 : c), cz + (alongX ? c : 0))
+                        || isWall(state, cx - (alongX ? 0 : c), cz - (alongX ? c : 0))) return false;
+            }
         }
         return true;
     }
 
     /** Стиль сегмента стены (6 клеток): доминирующий стиль задаёт вариант арочной зоны. -1 = простая стена. */
     private static int archStyle(RandomState state, int bx, int bz, float r1, float r2) {
-        int variant = (int) blobV(state, "arch", 96, 0.22f, 26, 46, bx, bz)[1];
+        int variant = (int) blobV(state, "arch", 96, 0.15f, 26, 46, bx, bz)[1];
         int dom = switch (variant) {
             case 0 -> ST_ARCADE;
             case 1 -> ST_WINDOW;
@@ -790,7 +792,9 @@ public class LevelZeroGenerator extends ChunkGenerator {
             if (style < 0) continue;
             int from = style <= ST_WINDOW ? base + (local / 3) * 3 : base;
             int len = style <= ST_WINDOW ? 3 : 6;
-            if (!thinRun(state, alongX, from, len, perp)) continue;
+            // проём до пола нужен только там, где с обеих сторон свободно минимум 2 клетки (без узких щелей 1 блок)
+            int clear = (style == ST_WINDOW || style == ST_SLIT) ? 1 : 2;
+            if (!thinRun(state, alongX, from, len, perp, clear)) continue;
             return (style << 8) | (alongX ? 0 : 128) | local;
         }
         return -1;
@@ -815,11 +819,19 @@ public class LevelZeroGenerator extends ChunkGenerator {
         };
     }
 
-    private static boolean nextToArchOpening(RandomState state, int x, int z) {
-        for (Direction d : HORIZONTALS) {
-            int nx = x + d.getStepX(), nz = z + d.getStepZ();
-            if (area(state, nx, nz) == AREA_ARCH && isWall(state, nx, nz) && floorOpen(state, nx, nz)) return true;
+    private static boolean nextToArchOpening(RandomState state, int x, int z, boolean diagonals) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if ((dx == 0 && dz == 0) || (!diagonals && dx != 0 && dz != 0)) continue;
+                int nx = x + dx, nz = z + dz;
+                if (area(state, nx, nz) == AREA_ARCH && isWall(state, nx, nz) && floorOpen(state, nx, nz)) return true;
+            }
         }
+        return false;
+    }
+
+    private static boolean isOuterBoard(BlockState b) {
+        for (int r = 0; r < 3; r++) if (b.is(ModBlocks.BASEBOARD[r][2])) return true;
         return false;
     }
 
@@ -910,7 +922,9 @@ public class LevelZeroGenerator extends ChunkGenerator {
             }
         } else {
             BlockState board = baseboard(state, x, z, red == 2 ? 1 : arch ? 2 : 0);
-            if (board != null && arch && nextToArchOpening(state, x, z)) board = null;   // перед проёмом арки плинтуса нет
+            // перед проёмом арки плинтуса нет, а внешних угловых плинтусов рядом с проёмом тоже
+            if (board != null && arch && (nextToArchOpening(state, x, z, false)
+                    || (isOuterBoard(board) && nextToArchOpening(state, x, z, true)))) board = null;
             if (board != null) col[FLOOR_Y + 1] = board;
             Direction wallDir = firstWallDir(state, x, z);
             if (wallDir != null) {

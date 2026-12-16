@@ -61,7 +61,7 @@ public class ArchTileBlock extends Block {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SHAPES[state.getValue(TILE)][state.getValue(FACING).get2DDataValue()];
+        return SHAPES[state.getValue(TILE)][(state.getValue(FACING).get2DDataValue() + 2) % 4];   // формы в порядке N, E, S, W
     }
 
     @Override
