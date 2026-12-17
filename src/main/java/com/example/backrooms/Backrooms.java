@@ -52,6 +52,7 @@ public class Backrooms implements ModInitializer {
     @Override
     public void onInitialize() {
         ModBlocks.init();
+        Thirst.init();
         Registry.register(BuiltInRegistries.CHUNK_GENERATOR, id("level_0"), LevelZeroGenerator.CODEC);
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, env) ->

@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "backrooms:block/carpet_pain_edge",
+    "side": "backrooms:block/carpet_clean",
+    "bottom": "backrooms:block/carpet_clean",
+    "particle": "backrooms:block/carpet_clean"
+  }
+}

@@ -11,12 +11,19 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class BackroomsClient implements ClientModInitializer {
+    /** Гидратация в десятых долях; -1 = не показывать. */
+    public static volatile int thirst = -1;
+    private static final net.minecraft.resources.ResourceLocation[] DROP = {
+            Backrooms.id("textures/gui/droplet_empty.png"), Backrooms.id("textures/gui/droplet_half.png"),
+            Backrooms.id("textures/gui/droplet_full.png")};
     private static final int[] DARK_ALPHA = {0x30, 0x60, 0x90, 0xB8};
     private static float darkPrev, darkCur, darkTarget;
     private static float redPrev, redCur, redTarget;
 
     @Override
     public void onInitializeClient() {
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(ThirstPayload.TYPE,
+                (payload, context) -> thirst = payload.tenths());
         // накладки износа имеют прозрачные участки
         for (Block block : ModBlocks.WALL_DECAY) BlockRenderLayerMap.INSTANCE.putBlock(block, RenderType.cutout());
         for (Block block : ModBlocks.CARPET_DECAY) BlockRenderLayerMap.INSTANCE.putBlock(block, RenderType.cutout());
@@ -32,6 +39,14 @@ public class BackroomsClient implements ClientModInitializer {
             if (red > 0) graphics.fill(0, 0, w, h, (red << 24) | 0xB00000);
             int dark = (int) (darkPrev + (darkCur - darkPrev) * pt);
             if (dark > 0) graphics.fill(0, 0, w, h, dark << 24);
+            if (thirst >= 0 && !mc.options.hideGui) {
+                float hyd = thirst / 10f;
+                int base = w / 2 + 91, y = h - 49;
+                for (int i = 0; i < 10; i++) {
+                    int idx = hyd >= 2 * (i + 1) ? 2 : hyd >= 2 * i + 1 ? 1 : 0;
+                    graphics.blit(DROP[idx], base - (i + 1) * 8 - 1, y - 3, 0f, 0f, 9, 12, 9, 12);
+                }
+            }
         });
     }
 

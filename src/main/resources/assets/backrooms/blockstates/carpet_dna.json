@@ -1,0 +1,102 @@
+{
+  "variants": {
+    "facing=south,shape=edge": {
+      "model": "backrooms:block/carpet_dna_edge"
+    },
+    "facing=south,shape=corner": {
+      "model": "backrooms:block/carpet_dna_corner"
+    },
+    "facing=south,shape=full": [
+      {
+        "model": "backrooms:block/carpet_dna_full"
+      },
+      {
+        "model": "backrooms:block/carpet_dna_full",
+        "y": 90
+      },
+      {
+        "model": "backrooms:block/carpet_dna_full",
+        "y": 180
+      },
+      {
+        "model": "backrooms:block/carpet_dna_full",
+        "y": 270
+      }
+    ],
+    "facing=west,shape=edge": {
+      "model": "backrooms:block/carpet_dna_edge",
+      "y": 90
+    },
+    "facing=west,shape=corner": {
+      "model": "backrooms:block/carpet_dna_corner",
+      "y": 90
+    },
+    "facing=west,shape=full": [
+      {
+        "model": "backrooms:block/carpet_dna_full"
+      },
+      {
+        "model": "backrooms:block/carpet_dna_full",
+        "y": 90
+      },
+      {
+        "model": "backrooms:block/carpet_dna_full",
+        "y": 180
+      },
+      {
+        "model": "backrooms:block/carpet_dna_full",
+        "y": 270
+      }
+    ],
+    "facing=north,shape=edge": {
+      "model": "backrooms:block/carpet_dna_edge",
+      "y": 180
+    },
+    "facing=north,shape=corner": {
+      "model": "backrooms:block/carpet_dna_corner",
+      "y": 180
+    },
+    "facing=north,shape=full": [
+      {
+        "model": "backrooms:block/carpet_dna_full"
+      },
+      {
+        "model": "backrooms:block/carpet_dna_full",
+        "y": 90
+      },
+      {
+        "model": "backrooms:block/carpet_dna_full",
+        "y": 180
+      },
+      {
+        "model": "backrooms:block/carpet_dna_full",
+        "y": 270
+      }
+    ],
+    "facing=east,shape=edge": {
+      "model": "backrooms:block/carpet_dna_edge",
+      "y": 270
+    },
+    "facing=east,shape=corner": {
+      "model": "backrooms:block/carpet_dna_corner",
+      "y": 270
+    },
+    "facing=east,shape=full": [
+      {
+        "model": "backrooms:block/carpet_dna_full"
+      },
+      {
+        "model": "backrooms:block/carpet_dna_full",
+        "y": 90
+      },
+      {
+        "model": "backrooms:block/carpet_dna_full",
+        "y": 180
+      },
+      {
+        "model": "backrooms:block/carpet_dna_full",
+        "y": 270
+      }
+    ]
+  }
+}

@@ -60,6 +60,24 @@ public class ModBlocks {
     /** Круглая арка: плитки с вырезом по окружности (TILE 0..5), FACING задаёт сторону. */
     public static final Block ARCH_TILE = registerBlock("arch_tile",
             new ArchTileBlock(BlockBehaviour.Properties.ofFullCopy(WALL_PALE).noOcclusion()));
+    /** Ковёр, пропитанный жидкостью: 0 соль, 1 солоноватая, 2 миндальная, 3 боль, 4 формалин, 5 ДНК-взвесь. */
+    public static final Block[] STAIN = new Block[6];
+    static {
+        String[] names = {"salt", "brackish", "almond", "pain", "formalin", "dna"};
+        for (int i = 0; i < 6; i++) {
+            STAIN[i] = registerBlock("carpet_" + names[i], new StainedCarpetBlock(
+                    BlockBehaviour.Properties.of().strength(0.8f).sound(SoundType.MUD).speedFactor(0.88f), i));
+        }
+    }
+    /** Бутылки в тупиках (без своего предмета-блока): ломаются и дают предмет. */
+    public static final Block BOTTLE_ALMOND = registerBlockOnly("bottle_almond", new BottleBlock(
+            BlockBehaviour.Properties.of().instabreak().noOcclusion().sound(SoundType.GLASS)));
+    public static final Block BOTTLE_PAIN = registerBlockOnly("bottle_liquid_pain", new BottleBlock(
+            BlockBehaviour.Properties.of().instabreak().noOcclusion().sound(SoundType.GLASS)));
+    public static final Item ALMOND_WATER = Registry.register(BuiltInRegistries.ITEM, Backrooms.id("almond_water"),
+            new DrinkItem(new Item.Properties().stacksTo(8), 0));
+    public static final Item LIQUID_PAIN = Registry.register(BuiltInRegistries.ITEM, Backrooms.id("liquid_pain"),
+            new DrinkItem(new Item.Properties().stacksTo(8), 1));
 
     /** Износ стен: тонкие панели на стене, 3 стадии. */
     public static final Block[] WALL_DECAY = { wallDecay("wall_decay_1"), wallDecay("wall_decay_2"), wallDecay("wall_decay_3") };
@@ -94,6 +112,11 @@ public class ModBlocks {
                 .strength(0.8f).sound(SoundType.WOOL)));
     }
 
+    private static Block registerBlockOnly(String name, Block block) {
+        Registry.register(BuiltInRegistries.BLOCK, Backrooms.id(name), block);
+        return block;
+    }
+
     private static Block registerBlock(String name, Block block) {
         Registry.register(BuiltInRegistries.BLOCK, Backrooms.id(name), block);
         Registry.register(BuiltInRegistries.ITEM, Backrooms.id(name), new BlockItem(block, new Item.Properties()));
@@ -105,7 +128,11 @@ public class ModBlocks {
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, Backrooms.id("main"), FabricItemGroup.builder()
                 .title(Component.translatable("itemGroup.backrooms"))
                 .icon(() -> new ItemStack(WALL_CLEAN))
-                .displayItems((params, output) -> ALL.forEach(output::accept))
+                .displayItems((params, output) -> {
+                    ALL.forEach(output::accept);
+                    output.accept(ALMOND_WATER);
+                    output.accept(LIQUID_PAIN);
+                })
                 .build());
     }
 }
