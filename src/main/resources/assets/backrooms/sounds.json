@@ -1,0 +1,39 @@
+{
+  "wet_carpet_step": {
+    "sounds": [
+      "backrooms:wet_step1",
+      "backrooms:wet_step2",
+      "backrooms:wet_step3"
+    ]
+  },
+  "carpet_sip": {
+    "sounds": [
+      "backrooms:carpet_sip"
+    ]
+  },
+  "dry_breathing": {
+    "sounds": [
+      "backrooms:dry_breathing"
+    ]
+  },
+  "glass_drinking": {
+    "sounds": [
+      "backrooms:glass_drinking"
+    ]
+  },
+  "glass_pick": {
+    "sounds": [
+      "backrooms:glass_pick"
+    ]
+  },
+  "glass_break": {
+    "sounds": [
+      "backrooms:glass_break"
+    ]
+  },
+  "liquid_pain_death": {
+    "sounds": [
+      "backrooms:liquid_pain_death"
+    ]
+  }
+}

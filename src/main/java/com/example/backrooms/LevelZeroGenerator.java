@@ -873,88 +873,51 @@ public class LevelZeroGenerator extends ChunkGenerator {
         }
     }
 
-    /** Пятно жидкости: {центр x, центр z, радиус x, радиус z, тип}; null, если клетка вне пятен. */
-    private static double[] stainBlob(RandomState state, int x, int z) {
+    /** Пятно жидкости: 2-4 соседние клетки (случайное блуждание от центра). Возвращает тип жидкости или -1. */
+    private static int stainType(RandomState state, int x, int z) {
         int gx0 = Math.floorDiv(x, 48), gz0 = Math.floorDiv(z, 48);
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 int gx = gx0 + dx, gz = gz0 + dz;
                 RandomSource r = random(state, "stain", gx, gz);
-                if (r.nextFloat() >= 0.07f) continue;
-                double cx = gx * 48 + r.nextInt(48), cz = gz * 48 + r.nextInt(48);
-                double base = 2.2 + r.nextFloat() * 2.8;
-                double rx = base * (0.8 + 0.5 * r.nextFloat()), rz = base * (0.8 + 0.5 * r.nextFloat());
+                if (r.nextFloat() >= 0.14f) continue;
+                int px = gx * 48 + 2 + r.nextInt(44), pz = gz * 48 + 2 + r.nextInt(44);
                 int roll = r.nextInt(100);
-                int type = roll < 25 ? 0 : roll < 50 ? 1 : roll < 77 ? 2 : roll < 86 ? 4 : roll < 95 ? 5 : 3;   // соль 25, солоноватая 25, миндальная 27, формалин 9, ДНК 9, боль 5
-                double[] b = {cx, cz, rx, rz, type};
-                if (inStain(b, x, z)) return b;
+                // миндальная 32, соль 23, солоноватая 23, формалин 10, ДНК 8, боль 4
+                int type = roll < 23 ? 0 : roll < 46 ? 1 : roll < 78 ? 2 : roll < 88 ? 4 : roll < 96 ? 5 : 3;
+                int n = 2 + r.nextInt(3);
+                if (px == x && pz == z) return type;
+                for (int i = 1; i < n; i++) {
+                    Direction d = HORIZONTALS[r.nextInt(4)];
+                    px += d.getStepX();
+                    pz += d.getStepZ();
+                    if (px == x && pz == z) return type;
+                }
             }
         }
-        return null;
-    }
-
-    private static boolean inStain(double[] b, int x, int z) {
-        double ex = (x - b[0]) / b[2], ez = (z - b[1]) / b[3];
-        return ex * ex + ez * ez <= 1.0;
-    }
-
-    /**
-     * Ковёр с жидкостью. Форма по соседям: окружён своими = весь мокрый; один край пятна = мокрая половина;
-     * два соседних края = мокрый угол. Стены и особые области край не создают.
-     */
-    /** Сколько из 4 соседей клетки не в пятне (стены и особые области не считаются). */
-    private static int stainMiss(RandomState state, double[] b, int x, int z) {
-        int c = 0;
-        for (int i = 0; i < 4; i++) {
-            int nx = x + HORIZONTALS[i].getStepX(), nz = z + HORIZONTALS[i].getStepZ();
-            if (inStain(b, nx, nz)) continue;
-            if (area(state, nx, nz) != AREA_NONE || isWall(state, nx, nz)) continue;
-            c++;
-        }
-        return c;
+        return -1;
     }
 
     private static BlockState stain(RandomState state, int x, int z) {
-        if (area(state, x, z) != AREA_NONE || isWall(state, x, z)) return null;
-        double[] b = stainBlob(state, x, z);
-        if (b == null) return null;
-        if (stainMiss(state, b, x, z) >= 3) return null;   // выступы в одну клетку не красим
-        boolean[] miss = new boolean[4];   // север, восток, юг, запад
-        int count = 0;
-        for (int i = 0; i < 4; i++) {
-            int nx = x + HORIZONTALS[i].getStepX(), nz = z + HORIZONTALS[i].getStepZ();
-            if (area(state, nx, nz) != AREA_NONE || isWall(state, nx, nz)) continue;
-            if (inStain(b, nx, nz) && stainMiss(state, b, nx, nz) < 3) continue;
-            miss[i] = true;
-            count++;
-        }
-        StainedCarpetBlock.Shape shape = StainedCarpetBlock.Shape.FULL;
-        Direction facing = Direction.SOUTH;
-        if (count == 1) {
-            shape = StainedCarpetBlock.Shape.EDGE;
-            for (int i = 0; i < 4; i++) if (miss[i]) facing = HORIZONTALS[i].getOpposite();
-        } else if (count == 2 && miss[0] != miss[2] && miss[1] != miss[3]) {
-            shape = StainedCarpetBlock.Shape.CORNER;
-            // пропуски СЗ -> мокрый ЮВ (юг), СВ -> ЮЗ (запад), ЮВ -> СЗ (север), ЮЗ -> СВ (восток)
-            facing = miss[0] ? (miss[3] ? Direction.SOUTH : Direction.WEST) : (miss[1] ? Direction.NORTH : Direction.EAST);
-        }
-        return ModBlocks.STAIN[(int) b[4]].defaultBlockState()
-                .setValue(StainedCarpetBlock.SHAPE, shape).setValue(StainedCarpetBlock.FACING, facing);
+        int t = stainType(state, x, z);
+        if (t < 0 || area(state, x, z) != AREA_NONE || isWall(state, x, z)) return null;
+        return ModBlocks.STAIN[t].defaultBlockState();
     }
 
-    /** Бутылка в тупике (угол узкого закутка): 6% таких клеток, из них 15% жидкая боль. */
+    /** Бутылка в тупике (угол закутка или клетка с тремя стенами): 12% таких клеток, из них 15% жидкая боль. */
     private static BlockState bottleAt(RandomState state, int x, int z) {
         RandomSource r = random(state, "bottle", x, z);
-        if (r.nextFloat() >= 0.06f) return null;
+        if (r.nextFloat() >= 0.12f) return null;
         boolean n = isWall(state, x, z - 1), s = isWall(state, x, z + 1);
         boolean w = isWall(state, x - 1, z), e = isWall(state, x + 1, z);
         int count = (n ? 1 : 0) + (s ? 1 : 0) + (w ? 1 : 0) + (e ? 1 : 0);
-        if (count != 2 || !(n || s) || !(w || e)) return null;
+        boolean corner = count == 2 && (n || s) && (w || e);
+        if (!corner && count != 3) return null;
         int free = 0;
         for (int dx = -4; dx <= 4; dx++) {
             for (int dz = -4; dz <= 4; dz++) if (!isWall(state, x + dx, z + dz)) free++;
         }
-        if (free > 26) return null;
+        if (free > 36) return null;
         return (r.nextFloat() < 0.15f ? ModBlocks.BOTTLE_PAIN : ModBlocks.BOTTLE_ALMOND).defaultBlockState();
     }
 
@@ -1013,9 +976,9 @@ public class LevelZeroGenerator extends ChunkGenerator {
             if (board != null && arch && (nextToArchOpening(state, x, z, false)
                     || (isOuterBoard(board) && nextToArchOpening(state, x, z, true)))) board = null;
             if (board != null) col[FLOOR_Y + 1] = board;
-            else if (red == 0 && area(state, x, z) == AREA_NONE) {
+            if (red == 0 && area(state, x, z) == AREA_NONE) {
                 BlockState bottle = bottleAt(state, x, z);
-                if (bottle != null) col[FLOOR_Y + 1] = bottle;
+                if (bottle != null) col[FLOOR_Y + 1] = bottle;   // бутылка стоит в углу вместо плинтуса
             }
             Direction wallDir = firstWallDir(state, x, z);
             if (wallDir != null) {

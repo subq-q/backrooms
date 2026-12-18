@@ -30,6 +30,7 @@ public final class Thirst {
     private static final Map<UUID, Integer> SENT = new HashMap<>();
     private static final Map<UUID, Integer> BAND = new HashMap<>();
     private static final Map<UUID, Long> SIP = new HashMap<>();
+    private static final Map<UUID, Integer> PAIN = new HashMap<>();
 
     private Thirst() {}
 
@@ -65,6 +66,10 @@ public final class Thirst {
         ServerPlayNetworking.send(p, new ThirstPayload(tenths));
     }
 
+    public static void play(ServerPlayer p, net.minecraft.sounds.SoundEvent e, float vol) {
+        p.level().playSound(null, p.getX(), p.getY(), p.getZ(), e, net.minecraft.sounds.SoundSource.PLAYERS, vol, 1.0f);
+    }
+
     public static void thought(ServerPlayer p, String text) {
         p.displayClientMessage(Component.literal(text).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC), true);
     }
@@ -73,6 +78,15 @@ public final class Thirst {
         int t = server.getTickCount();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             UUID id = p.getUUID();
+            Integer deadline = PAIN.get(id);
+            if (deadline != null) {
+                if (!p.isAlive()) PAIN.remove(id);
+                else if (t >= deadline) {
+                    PAIN.remove(id);
+                    p.kill();
+                    continue;
+                }
+            }
             boolean active = inBackrooms(p) && p.isAlive() && !p.isCreative() && !p.isSpectator();
             if (!active) {
                 send(p, -1);
@@ -89,6 +103,7 @@ public final class Thirst {
                         : band == 3 ? "I can barely think. Water..." : "I am dying of thirst.");
             }
             BAND.put(id, band);
+            if (h < 6f && t % (h < 3f ? 360 : 700) == 0) play(p, ModSounds.DRY_BREATHING, 0.7f);
             if (h < 6f && p.isSprinting()) p.setSprinting(false);
             if (t % 20 == 0) {
                 if (h < 6f) p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 0, false, false, true));
@@ -102,11 +117,12 @@ public final class Thirst {
     }
 
     /** Глоток из пропитанного ковра (сесть/присесть и нажать пустой рукой). Тип: 0 соль, 1 солоноватая, 2 миндальная, 3 боль, 4 формалин, 5 ДНК. */
-    public static void sip(ServerPlayer p, int type) {
+    public static boolean sip(ServerPlayer p, int type) {
         long now = p.level().getGameTime();
         Long last = SIP.get(p.getUUID());
-        if (last != null && now - last < 20) return;
+        if (last != null && now - last < 20) return false;
         SIP.put(p.getUUID(), now);
+        play(p, ModSounds.CARPET_SIP, 0.8f);
         RandomSource r = p.getRandom();
         switch (type) {
             case 0 -> {
@@ -128,7 +144,7 @@ public final class Thirst {
                 if (p.isCreative() || p.isSpectator()) {
                     thought(p, "Liquid Pain. Something tells me not to.");
                 } else {
-                    p.kill();
+                    pain(p);
                 }
             }
             case 4 -> {
@@ -148,5 +164,18 @@ public final class Thirst {
                 thought(p, "It moves when I look away.");
             }
         }
+        return true;
+    }
+
+    /** Жидкая боль: сначала мучение, смерть через 3 секунды (тотем не спасает). */
+    public static void pain(ServerPlayer p) {
+        if (p.isCreative() || p.isSpectator() || p.getServer() == null) return;
+        if (PAIN.containsKey(p.getUUID())) return;
+        PAIN.put(p.getUUID(), p.getServer().getTickCount() + 60);
+        play(p, ModSounds.LIQUID_PAIN_DEATH, 1.0f);
+        p.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 100, 0));
+        p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60, 0));
+        p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 2));
+        thought(p, "It burns... it burns...");
     }
 }

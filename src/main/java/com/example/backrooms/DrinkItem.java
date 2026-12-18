@@ -23,6 +23,8 @@ public class DrinkItem extends Item {
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        if (!level.isClientSide) level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                ModSounds.GLASS_DRINKING, net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 1.0f);
         return ItemUtils.startUsingInstantly(level, player, hand);
     }
 
@@ -41,11 +43,8 @@ public class DrinkItem extends Item {
         boolean creative = entity instanceof Player pl && pl.getAbilities().instabuild;
         if (!level.isClientSide && entity instanceof ServerPlayer sp) {
             if (kind == 1) {
-                if (!creative) {
-                    sp.kill();
-                    return stack;
-                }
-                Thirst.thought(sp, "Liquid Pain. Something tells me not to.");
+                if (!creative) Thirst.pain(sp);
+                else Thirst.thought(sp, "Liquid Pain. Something tells me not to.");
             } else {
                 Thirst.add(sp, 8f);
                 sp.getFoodData().eat(2, 0.3f);

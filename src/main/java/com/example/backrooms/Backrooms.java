@@ -51,6 +51,7 @@ public class Backrooms implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        ModSounds.init();
         ModBlocks.init();
         Thirst.init();
         Registry.register(BuiltInRegistries.CHUNK_GENERATOR, id("level_0"), LevelZeroGenerator.CODEC);

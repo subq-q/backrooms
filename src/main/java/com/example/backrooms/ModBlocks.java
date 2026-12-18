@@ -66,14 +66,14 @@ public class ModBlocks {
         String[] names = {"salt", "brackish", "almond", "pain", "formalin", "dna"};
         for (int i = 0; i < 6; i++) {
             STAIN[i] = registerBlock("carpet_" + names[i], new StainedCarpetBlock(
-                    BlockBehaviour.Properties.of().strength(0.8f).sound(SoundType.MUD).speedFactor(0.88f), i));
+                    BlockBehaviour.Properties.of().strength(0.8f).sound(ModSounds.WET_CARPET).speedFactor(0.88f), i));
         }
     }
     /** Бутылки в тупиках (без своего предмета-блока): ломаются и дают предмет. */
     public static final Block BOTTLE_ALMOND = registerBlockOnly("bottle_almond", new BottleBlock(
-            BlockBehaviour.Properties.of().instabreak().noOcclusion().sound(SoundType.GLASS)));
+            BlockBehaviour.Properties.of().instabreak().noOcclusion().sound(ModSounds.BOTTLE_PICK)));
     public static final Block BOTTLE_PAIN = registerBlockOnly("bottle_liquid_pain", new BottleBlock(
-            BlockBehaviour.Properties.of().instabreak().noOcclusion().sound(SoundType.GLASS)));
+            BlockBehaviour.Properties.of().instabreak().noOcclusion().sound(ModSounds.BOTTLE_SHATTER)));
     public static final Item ALMOND_WATER = Registry.register(BuiltInRegistries.ITEM, Backrooms.id("almond_water"),
             new DrinkItem(new Item.Properties().stacksTo(8), 0));
     public static final Item LIQUID_PAIN = Registry.register(BuiltInRegistries.ITEM, Backrooms.id("liquid_pain"),
