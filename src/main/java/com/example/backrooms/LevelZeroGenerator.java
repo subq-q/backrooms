@@ -880,7 +880,7 @@ public class LevelZeroGenerator extends ChunkGenerator {
             for (int dz = -1; dz <= 1; dz++) {
                 int gx = gx0 + dx, gz = gz0 + dz;
                 RandomSource r = random(state, "stain", gx, gz);
-                if (r.nextFloat() >= 0.14f) continue;
+                if (r.nextFloat() >= 0.28f) continue;
                 int px = gx * 48 + 2 + r.nextInt(44), pz = gz * 48 + 2 + r.nextInt(44);
                 int roll = r.nextInt(100);
                 // миндальная 32, соль 23, солоноватая 23, формалин 10, ДНК 8, боль 4
@@ -933,7 +933,73 @@ public class LevelZeroGenerator extends ChunkGenerator {
 
     // ------------------------------------------------------------------ колонка блоков
 
+    /** Манильная комната: один чанк, стены по краю, 4 двери по центрам стен, 4 лампы. */
+    private BlockState[] hubColumn(int x, int z) {
+        BlockState[] col = new BlockState[TOP];
+        Arrays.fill(col, Blocks.AIR.defaultBlockState());
+        int lx = x - Manila.HUB_X, lz = z - Manila.HUB_Z;
+        for (int y = 0; y < FLOOR_Y; y++) col[y] = Blocks.BEDROCK.defaultBlockState();
+        col[FLOOR_Y] = ModBlocks.FLOOR_MANILA.defaultBlockState();
+        boolean ring = lx == 0 || lz == 0 || lx == 15 || lz == 15;
+        if (ring) {
+            for (int y = FLOOR_Y + 1; y < CEILING_Y; y++) col[y] = ModBlocks.WALL_MANILA.defaultBlockState();
+            boolean door = ((lx == 0 || lx == 15) && lz == 7) || ((lz == 0 || lz == 15) && lx == 7);
+            if (door) {
+                col[FLOOR_Y + 1] = ModBlocks.MANILA_DOOR.defaultBlockState().setValue(ManilaDoorBlock.UPPER, false);
+                col[FLOOR_Y + 2] = ModBlocks.MANILA_DOOR.defaultBlockState().setValue(ManilaDoorBlock.UPPER, true);
+            }
+        }
+        col[CEILING_Y] = ModBlocks.CEILING_MANILA.defaultBlockState();
+        if (!ring) {
+            // плинтусы по периметру (кроме клеток перед дверями)
+            boolean n = lz == 1, so = lz == 14, we = lx == 1, ea = lx == 14;
+            boolean doorFront = (we && lz == 7) || (ea && lz == 7) || (n && lx == 7) || (so && lx == 7);
+            if ((n || so || we || ea) && !doorFront) {
+                int corners = (n || so) && (we || ea) ? 1 : 0;
+                Direction f = corners == 1 ? (n && we ? Direction.WEST : n && ea ? Direction.NORTH : so && ea ? Direction.EAST : Direction.SOUTH)
+                        : n ? Direction.NORTH : so ? Direction.SOUTH : we ? Direction.WEST : Direction.EAST;
+                col[FLOOR_Y + 1] = ModBlocks.BASEBOARD[3][corners].defaultBlockState().setValue(BaseboardBlock.FACING, f);
+            }
+            // стол 3x2 в центре (ножки по углам, столешница верхними плитами) и шесть стульев
+            if (lx >= 6 && lx <= 8 && (lz == 7 || lz == 8)) {
+                boolean leg = (lx == 6 || lx == 8) && true;
+                col[FLOOR_Y + 1] = leg ? Blocks.DARK_OAK_FENCE.defaultBlockState()
+                        : Blocks.DARK_OAK_SLAB.defaultBlockState().setValue(net.minecraft.world.level.block.SlabBlock.TYPE, net.minecraft.world.level.block.state.properties.SlabType.TOP);
+            }
+            if (lz == 6 && (lx == 6 || lx == 8)) col[FLOOR_Y + 1] = chair(Direction.SOUTH);
+            if (lz == 9 && (lx == 6 || lx == 8)) col[FLOOR_Y + 1] = chair(Direction.NORTH);
+            if (lx == 5 && lz == 8) col[FLOOR_Y + 1] = chair(Direction.EAST);
+            if (lx == 9 && lz == 7) col[FLOOR_Y + 1] = chair(Direction.WEST);
+        }
+        if ((lx == 4 || lx == 11) && (lz == 4 || lz == 11)) {
+            col[CEILING_Y] = ModBlocks.LAMP_ON.defaultBlockState().setValue(LampBlock.LEVEL, 15);
+            col[CEILING_Y - 1] = Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 15);
+        }
+        col[CEILING_Y + 1] = Blocks.BEDROCK.defaultBlockState();
+        return col;
+    }
+
+    /** Стул: ступенька тёмного дуба, низкая сторона смотрит на стол. */
+    private static BlockState chair(Direction toTable) {
+        return Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, toTable);
+    }
+
+    /** Дверь в Манильную комнату: очень редкий тупик, вместо последней клетки коридора. */
+    private static boolean manilaDoorAt(RandomState state, int x, int z) {
+        RandomSource r = random(state, "manila", x, z);
+        if (r.nextFloat() >= 0.004f) return false;
+        int count = (isWall(state, x, z - 1) ? 1 : 0) + (isWall(state, x, z + 1) ? 1 : 0)
+                + (isWall(state, x - 1, z) ? 1 : 0) + (isWall(state, x + 1, z) ? 1 : 0);
+        if (count != 3) return false;
+        int free = 0;
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) if (!isWall(state, x + dx, z + dz)) free++;
+        }
+        return free <= 36;
+    }
+
     private BlockState[] column(RandomState state, int x, int z) {
+        if (Manila.inHub(x, z)) return hubColumn(x, z);
         BlockState[] col = new BlockState[TOP];
         Arrays.fill(col, Blocks.AIR.defaultBlockState());
         boolean absurd = area(state, x, z) == AREA_ABSURD;
@@ -980,17 +1046,23 @@ public class LevelZeroGenerator extends ChunkGenerator {
                 BlockState bottle = bottleAt(state, x, z);
                 if (bottle != null) col[FLOOR_Y + 1] = bottle;   // бутылка стоит в углу вместо плинтуса
             }
+            boolean manilaDoor = red == 0 && area(state, x, z) == AREA_NONE && manilaDoorAt(state, x, z);
             Direction wallDir = firstWallDir(state, x, z);
-            if (wallDir != null) {
+            if (wallDir != null && !manilaDoor) {
                 for (int y = FLOOR_Y + 2; y < CEILING_Y; y++) {
                     BlockState decal = wallDecal(state, x, y, z, wallDir.getOpposite());
                     if (decal != null) col[y] = decal;
                 }
             }
+            if (manilaDoor) {
+                for (int y = FLOOR_Y + 1; y < CEILING_Y; y++) col[y] = ModBlocks.WALL_MANILA.defaultBlockState();
+                col[FLOOR_Y + 1] = ModBlocks.MANILA_DOOR.defaultBlockState().setValue(ManilaDoorBlock.UPPER, false);
+                col[FLOOR_Y + 2] = ModBlocks.MANILA_DOOR.defaultBlockState().setValue(ManilaDoorBlock.UPPER, true);
+            }
             if (nextToHole(state, x, z)) {
                 for (int y = 0; y < FLOOR_Y; y++) col[y] = Blocks.BLACK_CONCRETE.defaultBlockState();
                 col[FLOOR_Y - 1] = ModBlocks.PIT_WALL.defaultBlockState();
-            } else if (board == null && recessed(state, x, z)) {
+            } else if (board == null && !manilaDoor && recessed(state, x, z)) {
                 if (fluidFull(state, x, z)) {
                     col[FLOOR_Y] = ModBlocks.FLUID_LAYER.defaultBlockState();
                 } else if (fluidFull(state, x + 1, z) || fluidFull(state, x - 1, z)

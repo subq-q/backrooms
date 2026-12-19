@@ -15,6 +15,9 @@
   "block.backrooms.lantern_red": "Красная лампа",
   "block.backrooms.carpet_plush": "Ковролин арок",
   "block.backrooms.ceiling_arch": "Потолок арок",
+  "block.backrooms.wallpaper_manila": "Манильные обои",
+  "block.backrooms.floor_manila": "Манильный пол",
+  "block.backrooms.ceiling_manila": "Манильная потолочная плита",
   "block.backrooms.ceiling_dark": "Потолок зоны темноты",
   "block.backrooms.arch_tile": "Арочная плитка",
   "block.backrooms.arch_trim_slab": "Карниз арки",
@@ -39,10 +42,15 @@
   "block.backrooms.baseboard_red_straight": "Плинтус (красный)",
   "block.backrooms.baseboard_red_inner": "Внутренний плинтус (красный)",
   "block.backrooms.baseboard_red_outer": "Внешний плинтус (красный)",
+  "block.backrooms.baseboard_manila_straight": "Плинтус (манильный)",
+  "block.backrooms.baseboard_manila_inner": "Внутренний плинтус (манильный)",
+  "block.backrooms.baseboard_manila_outer": "Внешний плинтус (манильный)",
   "block.backrooms.wall_decay_1": "Износ стены 1",
   "block.backrooms.carpet_decay_1": "Износ ковра 1",
   "block.backrooms.wall_decay_2": "Износ стены 2",
   "block.backrooms.carpet_decay_2": "Износ ковра 2",
   "block.backrooms.wall_decay_3": "Износ стены 3",
-  "block.backrooms.carpet_decay_3": "Износ ковра 3"
+  "block.backrooms.carpet_decay_3": "Износ ковра 3",
+  "block.backrooms.manila_door": "Манильная дверь",
+  "entity.backrooms.figure": "Фигура"
 }

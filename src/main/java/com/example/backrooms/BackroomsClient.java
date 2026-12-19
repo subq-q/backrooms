@@ -29,6 +29,7 @@ public class BackroomsClient implements ClientModInitializer {
         for (Block block : ModBlocks.CARPET_DECAY) BlockRenderLayerMap.INSTANCE.putBlock(block, RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.CARPET_DEEP, RenderType.translucent());
 
+        net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(ModEntities.FIGURE, FigureRenderer::new);
         ClientTickEvents.END_CLIENT_TICK.register(BackroomsClient::tick);
         HudRenderCallback.EVENT.register((graphics, tickCounter) -> {
             Minecraft mc = Minecraft.getInstance();

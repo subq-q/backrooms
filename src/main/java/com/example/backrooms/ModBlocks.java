@@ -34,6 +34,12 @@ public class ModBlocks {
     public static final Block CEILING_RED = register("ceiling_red", 0, SoundType.STONE, 1.0f);
     public static final Block CARPET_PLUSH = carpet("carpet_plush", 1.0f);
     public static final Block CEILING_ARCH = register("ceiling_arch", 0, SoundType.STONE, 1.0f);
+    public static final Block WALL_MANILA = register("wallpaper_manila", 0, SoundType.WOOD, 1.5f);
+    public static final Block FLOOR_MANILA = register("floor_manila", 0, SoundType.WOOD, 1.0f);
+    public static final Block CEILING_MANILA = register("ceiling_manila", 0, SoundType.STONE, 1.0f);
+    /** Дверь Манильной комнаты: неразрушимая, два блока (UPPER). */
+    public static final Block MANILA_DOOR = registerBlockOnly("manila_door", new ManilaDoorBlock(
+            BlockBehaviour.Properties.of().strength(-1.0f, 3600000.0f).sound(SoundType.WOOD)));
     /** Потолок внутри зоны темноты; DEPTH 1..4 = глубина внутри зоны. Клиент по нему плавно затемняет экран. */
     public static final Block CEILING_DARK = registerBlock("ceiling_dark", new DarkCeilingBlock(
             BlockBehaviour.Properties.of().strength(1.0f).sound(SoundType.STONE)));
@@ -46,11 +52,11 @@ public class ModBlocks {
     public static final Block FLUID_THIN = registerBlock("fluid_layer_thin", new FluidLayerBlock(BlockBehaviour.Properties.of()
             .noCollission().noOcclusion().strength(0.1f).sound(SoundType.WET_GRASS), 2.5));
     /** Плинтусы: ряд 0 жёлтый, 1 бледный, 2 красный; столбец 0 прямой, 1 внутренний угол, 2 внешний угол. */
-    public static final Block[][] BASEBOARD = new Block[3][3];
+    public static final Block[][] BASEBOARD = new Block[4][3];
     static {
-        String[] styles = {"yellow", "pale", "red"};
+        String[] styles = {"yellow", "pale", "red", "manila"};
         String[] kinds = {"straight", "inner", "outer"};
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             for (int j = 0; j < 3; j++) {
                 BASEBOARD[i][j] = registerBlock("baseboard_" + styles[i] + "_" + kinds[j], new BaseboardBlock(
                         BlockBehaviour.Properties.of().strength(0.5f).sound(SoundType.WOOD).noOcclusion(), j));

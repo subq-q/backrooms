@@ -35,5 +35,42 @@
     "sounds": [
       "backrooms:liquid_pain_death"
     ]
+  },
+  "lamp_hum": {
+    "sounds": [
+      "backrooms:lamp_hum"
+    ]
+  },
+  "lamp_spike": {
+    "sounds": [
+      "backrooms:lamp_spike"
+    ]
+  },
+  "ear_ring": {
+    "sounds": [
+      "backrooms:ear_ring"
+    ]
+  },
+  "scratch": {
+    "sounds": [
+      "backrooms:scratch1",
+      "backrooms:scratch2",
+      "backrooms:scratch3",
+      "backrooms:scratch4"
+    ]
+  },
+  "whisper": {
+    "sounds": [
+      "backrooms:whisper1",
+      "backrooms:whisper2",
+      "backrooms:whisper3",
+      "backrooms:whisper4"
+    ]
+  },
+  "voice_call": {
+    "sounds": [
+      "backrooms:voice_call1",
+      "backrooms:voice_call2"
+    ]
   }
 }

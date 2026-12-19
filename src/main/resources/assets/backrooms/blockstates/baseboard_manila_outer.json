@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "backrooms:block/baseboard_manila_outer"
+    },
+    "facing=east": {
+      "model": "backrooms:block/baseboard_manila_outer",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "backrooms:block/baseboard_manila_outer",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "backrooms:block/baseboard_manila_outer",
+      "y": 270
+    }
+  }
+}

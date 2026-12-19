@@ -15,6 +15,9 @@
   "block.backrooms.lantern_red": "Red Lamp",
   "block.backrooms.carpet_plush": "Arch Carpet",
   "block.backrooms.ceiling_arch": "Arch Ceiling Tile",
+  "block.backrooms.wallpaper_manila": "Manila Wallpaper",
+  "block.backrooms.floor_manila": "Manila Floor",
+  "block.backrooms.ceiling_manila": "Manila Ceiling Tile",
   "block.backrooms.ceiling_dark": "Blackout Ceiling Tile",
   "block.backrooms.arch_tile": "Arch Tile",
   "block.backrooms.arch_trim_slab": "Arch Trim Slab",
@@ -39,10 +42,15 @@
   "block.backrooms.baseboard_red_straight": "Red Baseboard",
   "block.backrooms.baseboard_red_inner": "Red Inner Baseboard",
   "block.backrooms.baseboard_red_outer": "Red Outer Baseboard",
+  "block.backrooms.baseboard_manila_straight": "Manila Baseboard",
+  "block.backrooms.baseboard_manila_inner": "Manila Inner Baseboard",
+  "block.backrooms.baseboard_manila_outer": "Manila Outer Baseboard",
   "block.backrooms.wall_decay_1": "Wall Decay 1",
   "block.backrooms.carpet_decay_1": "Carpet Decay 1",
   "block.backrooms.wall_decay_2": "Wall Decay 2",
   "block.backrooms.carpet_decay_2": "Carpet Decay 2",
   "block.backrooms.wall_decay_3": "Wall Decay 3",
-  "block.backrooms.carpet_decay_3": "Carpet Decay 3"
+  "block.backrooms.carpet_decay_3": "Carpet Decay 3",
+  "block.backrooms.manila_door": "Manila Door",
+  "entity.backrooms.figure": "Figure"
 }

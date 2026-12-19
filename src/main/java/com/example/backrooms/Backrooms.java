@@ -54,6 +54,9 @@ public class Backrooms implements ModInitializer {
         ModSounds.init();
         ModBlocks.init();
         Thirst.init();
+        Ambience.init();
+        ModEntities.init();
+        Isolation.init();
         Registry.register(BuiltInRegistries.CHUNK_GENERATOR, id("level_0"), LevelZeroGenerator.CODEC);
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, env) ->
@@ -61,6 +64,17 @@ public class Backrooms implements ModInitializer {
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.literal("enter").executes(ctx -> {
                             enter(ctx.getSource().getPlayerOrException());
+                            return 1;
+                        }))
+                        .then(Commands.literal("isolation")
+                                .then(Commands.argument("on", com.mojang.brigadier.arguments.BoolArgumentType.bool())
+                                        .executes(ctx -> {
+                                            Isolation.enabled = com.mojang.brigadier.arguments.BoolArgumentType.getBool(ctx, "on");
+                                            ctx.getSource().sendSuccess(() -> Component.literal("Isolation Effect: " + Isolation.enabled), true);
+                                            return 1;
+                                        })))
+                        .then(Commands.literal("manila").executes(ctx -> {
+                            Manila.enterHub(ctx.getSource().getPlayerOrException());
                             return 1;
                         }))
                         .then(Commands.literal("leave").executes(ctx -> {
@@ -245,23 +259,11 @@ public class Backrooms implements ModInitializer {
         }
     }
 
-    /** Ищет случайное свободное место 2x2 с воздухом над ним. */
-    private static void enter(ServerPlayer player) {
+    /** Вход в Закулисье: случайное свободное место, далеко от других игроков (эффект изоляции). */
+    static void enter(ServerPlayer player) {
         ServerLevel level = player.getServer().getLevel(LEVEL_0);
         if (level == null) return;
-        RandomSource rnd = player.getRandom();
-        var rs = level.getChunkSource().randomState();
-        for (int i = 0; i < 300; i++) {
-            int x = rnd.nextInt(4000) - 2000;
-            int z = rnd.nextInt(4000) - 2000;
-            level.getChunk(x >> 4, z >> 4); // сгенерировать чанк
-            int y = LevelZeroGenerator.floorAt(rs, x, z) + 1;
-            BlockPos p = new BlockPos(x, y, z);
-            if (free(level, p) && free(level, p.east()) && free(level, p.south()) && free(level, p.east().south())) {
-                player.teleportTo(level, x + 0.5, y, z + 0.5, player.getYRot(), player.getXRot());
-                return;
-            }
-        }
+        Isolation.placeFar(player, level);
     }
 
     private static boolean free(ServerLevel level, BlockPos p) {
