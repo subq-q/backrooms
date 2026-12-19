@@ -57,6 +57,7 @@ public class Backrooms implements ModInitializer {
         Ambience.init();
         ModEntities.init();
         Isolation.init();
+        Noclip.init();
         Registry.register(BuiltInRegistries.CHUNK_GENERATOR, id("level_0"), LevelZeroGenerator.CODEC);
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, env) ->
@@ -69,10 +70,11 @@ public class Backrooms implements ModInitializer {
                         .then(Commands.literal("isolation")
                                 .then(Commands.argument("on", com.mojang.brigadier.arguments.BoolArgumentType.bool())
                                         .executes(ctx -> {
-                                            Isolation.enabled = com.mojang.brigadier.arguments.BoolArgumentType.getBool(ctx, "on");
+                                            Isolation.setEnabled(com.mojang.brigadier.arguments.BoolArgumentType.getBool(ctx, "on"));
                                             ctx.getSource().sendSuccess(() -> Component.literal("Isolation Effect: " + Isolation.enabled), true);
                                             return 1;
                                         })))
+                        .then(Commands.literal("fall").executes(ctx -> Noclip.fallAll(ctx.getSource().getServer())))
                         .then(Commands.literal("manila").executes(ctx -> {
                             Manila.enterHub(ctx.getSource().getPlayerOrException());
                             return 1;
@@ -83,7 +85,7 @@ public class Backrooms implements ModInitializer {
                         }))
                         .then(Commands.literal("locate")
                                 .then(Commands.argument("type", StringArgumentType.word())
-                                        .suggests((c, b) -> SharedSuggestionProvider.suggest(List.of("arch", "pillars", "cross", "holes", "red", "vast", "absurd"), b))
+                                        .suggests((c, b) -> SharedSuggestionProvider.suggest(List.of("arch", "pillars", "cross", "holes", "red", "vast", "absurd", "manila"), b))
                                         .executes(ctx -> locate(ctx.getSource(), StringArgumentType.getString(ctx, "type"), false))
                                         .then(Commands.literal("tp")
                                                 .executes(ctx -> locate(ctx.getSource(), StringArgumentType.getString(ctx, "type"), true)))))
@@ -117,10 +119,6 @@ public class Backrooms implements ModInitializer {
             if (server.getTickCount() % 10 != 0) return;
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 if (player.level().dimension() == LEVEL_0) { redTick(player); fluidTick(player); } else { IN_RED.remove(player.getUUID()); WARNED.remove(player.getUUID()); IN_FLUID.remove(player.getUUID()); }
-                if (player.level().dimension() == Level.OVERWORLD && player.isAlive()
-                        && player.isInWall() && player.getRandom().nextFloat() < 0.25f) {
-                    enter(player);
-                }
             }
         });
     }
@@ -218,8 +216,8 @@ public class Backrooms implements ModInitializer {
             source.sendFailure(Component.literal("Level 0 is not loaded"));
             return 0;
         }
-        if (!List.of("arch", "pillars", "cross", "holes", "red", "vast", "absurd").contains(type)) {
-            source.sendFailure(Component.literal("Types: arch, pillars, cross, holes, red, vast, absurd"));
+        if (!List.of("arch", "pillars", "cross", "holes", "red", "vast", "absurd", "manila").contains(type)) {
+            source.sendFailure(Component.literal("Types: arch, pillars, cross, holes, red, vast, absurd, manila"));
             return 0;
         }
         boolean inside = player.level().dimension() == LEVEL_0;

@@ -190,6 +190,8 @@ public class LevelZeroGenerator extends ChunkGenerator {
     }
 
     private static boolean isWall(RandomState state, int x, int z) {
+        int ms = manilaState(state, x, z);
+        if (ms != 0) return ms == 1;
         // огромные поля колонн: решётка колонн 3x3 с шагом 9, лабиринта внутри нет
         if (area(state, x, z) == AREA_PILLAR) return fieldWall(state, x, z, false);
         int ar = area(state, x, z);
@@ -480,6 +482,7 @@ public class LevelZeroGenerator extends ChunkGenerator {
 
     private static boolean matches(RandomState state, String type, int x, int z) {
         switch (type) {
+            case "manila": return manilaRoomAt(state, x, z) != null;
             case "arch": return area(state, x, z) == AREA_ARCH && archField(state, x, z) > 0.25f;
             case "pillars": return area(state, x, z) == AREA_PILLAR && pillarField(state, x, z) > 0.3f;
             case "holes": return area(state, x, z) == AREA_HOLE && holeField(state, x, z) > 0.3f;
@@ -935,15 +938,23 @@ public class LevelZeroGenerator extends ChunkGenerator {
 
     /** Манильная комната: один чанк, стены по краю, 4 двери по центрам стен, 4 лампы. */
     private BlockState[] hubColumn(int x, int z) {
+        return roomColumn(x - Manila.HUB_X, z - Manila.HUB_Z, true);
+    }
+
+    /** Колонка комнаты 16x16. hub: 4 двери; обычная комната: проёмы с запада, востока и юга и одна дверь на севере. */
+    private BlockState[] roomColumn(int lx, int lz, boolean hub) {
         BlockState[] col = new BlockState[TOP];
         Arrays.fill(col, Blocks.AIR.defaultBlockState());
-        int lx = x - Manila.HUB_X, lz = z - Manila.HUB_Z;
         for (int y = 0; y < FLOOR_Y; y++) col[y] = Blocks.BEDROCK.defaultBlockState();
         col[FLOOR_Y] = ModBlocks.FLOOR_MANILA.defaultBlockState();
         boolean ring = lx == 0 || lz == 0 || lx == 15 || lz == 15;
         if (ring) {
             for (int y = FLOOR_Y + 1; y < CEILING_Y; y++) col[y] = ModBlocks.WALL_MANILA.defaultBlockState();
-            boolean door = ((lx == 0 || lx == 15) && lz == 7) || ((lz == 0 || lz == 15) && lx == 7);
+            boolean door = hub ? (((lx == 0 || lx == 15) && lz == 7) || ((lz == 0 || lz == 15) && lx == 7)) : (lz == 0 && lx == 7);
+            boolean gap = !hub && (((lx == 0 || lx == 15) && (lz == 7 || lz == 8)) || (lz == 15 && (lx == 7 || lx == 8)));
+            if (gap) {
+                for (int y = FLOOR_Y + 1; y <= FLOOR_Y + 3; y++) col[y] = Blocks.AIR.defaultBlockState();
+            }
             if (door) {
                 col[FLOOR_Y + 1] = ModBlocks.MANILA_DOOR.defaultBlockState().setValue(ManilaDoorBlock.UPPER, false);
                 col[FLOOR_Y + 2] = ModBlocks.MANILA_DOOR.defaultBlockState().setValue(ManilaDoorBlock.UPPER, true);
@@ -953,7 +964,8 @@ public class LevelZeroGenerator extends ChunkGenerator {
         if (!ring) {
             // плинтусы по периметру (кроме клеток перед дверями)
             boolean n = lz == 1, so = lz == 14, we = lx == 1, ea = lx == 14;
-            boolean doorFront = (we && lz == 7) || (ea && lz == 7) || (n && lx == 7) || (so && lx == 7);
+            boolean doorFront = hub ? ((we && lz == 7) || (ea && lz == 7) || (n && lx == 7) || (so && lx == 7))
+                    : (((we || ea) && (lz == 7 || lz == 8)) || (n && lx == 7) || (so && (lx == 7 || lx == 8)));
             if ((n || so || we || ea) && !doorFront) {
                 int corners = (n || so) && (we || ea) ? 1 : 0;
                 Direction f = corners == 1 ? (n && we ? Direction.WEST : n && ea ? Direction.NORTH : so && ea ? Direction.EAST : Direction.SOUTH)
@@ -979,6 +991,61 @@ public class LevelZeroGenerator extends ChunkGenerator {
         return col;
     }
 
+    private static final int MROOM_CELL = 192;
+
+    private static final class RoomCache {
+        RandomState state;
+        int cx = Integer.MIN_VALUE, cz;
+        int[] room;
+    }
+
+    private static final ThreadLocal<RoomCache> ROOM_CACHE = ThreadLocal.withInitial(RoomCache::new);
+
+    /** Угол {x, z} манильной комнаты в ячейке или null. Комнаты стоят только на обычном лабиринте, не в особых областях. */
+    private static int[] manilaRoomInCell(RandomState state, int cx, int cz) {
+        RoomCache c = ROOM_CACHE.get();
+        if (c.state == state && c.cx == cx && c.cz == cz) return c.room;
+        int[] res = null;
+        RandomSource r = random(state, "manilaroom", cx, cz);
+        if (r.nextFloat() < 0.07f) {
+            int ox = cx * MROOM_CELL + 24 + r.nextInt(MROOM_CELL - 64);
+            int oz = cz * MROOM_CELL + 24 + r.nextInt(MROOM_CELL - 64);
+            boolean nearHub = Math.abs(ox - Manila.HUB_X) < 64 && Math.abs(oz - Manila.HUB_Z) < 64;
+            if (!nearHub && area(state, ox + 8, oz + 8) == AREA_NONE && area(state, ox, oz) == AREA_NONE
+                    && area(state, ox + 15, oz) == AREA_NONE && area(state, ox, oz + 15) == AREA_NONE
+                    && area(state, ox + 15, oz + 15) == AREA_NONE) {
+                res = new int[]{ox, oz};
+            }
+        }
+        c.state = state;
+        c.cx = cx;
+        c.cz = cz;
+        c.room = res;
+        return res;
+    }
+
+    /** Угол комнаты, если точка внутри её квадрата 16x16, иначе null. */
+    private static int[] manilaRoomAt(RandomState state, int x, int z) {
+        int[] room = manilaRoomInCell(state, Math.floorDiv(x, MROOM_CELL), Math.floorDiv(z, MROOM_CELL));
+        if (room == null) return null;
+        int lx = x - room[0], lz = z - room[1];
+        return lx >= 0 && lx < 16 && lz >= 0 && lz < 16 ? room : null;
+    }
+
+    /** 0 = ничего; 1 = стены комнаты (сплошное); 2 = проём или площадка перед ним (проходимо). */
+    private static int manilaState(RandomState state, int x, int z) {
+        int[] room = manilaRoomInCell(state, Math.floorDiv(x, MROOM_CELL), Math.floorDiv(z, MROOM_CELL));
+        if (room == null) return 0;
+        int lx = x - room[0], lz = z - room[1];
+        if (lx >= 0 && lx < 16 && lz >= 0 && lz < 16) {
+            boolean gap = ((lx == 0 || lx == 15) && (lz == 7 || lz == 8)) || (lz == 15 && (lx == 7 || lx == 8));
+            return gap ? 2 : 1;
+        }
+        if ((lz == 7 || lz == 8) && ((lx >= -3 && lx < 0) || (lx >= 16 && lx < 19))) return 2;
+        if ((lx == 7 || lx == 8) && lz >= 16 && lz < 19) return 2;
+        return 0;
+    }
+
     /** Стул: ступенька тёмного дуба, низкая сторона смотрит на стол. */
     private static BlockState chair(Direction toTable) {
         return Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, toTable);
@@ -1000,6 +1067,8 @@ public class LevelZeroGenerator extends ChunkGenerator {
 
     private BlockState[] column(RandomState state, int x, int z) {
         if (Manila.inHub(x, z)) return hubColumn(x, z);
+        int[] mroom = manilaRoomAt(state, x, z);
+        if (mroom != null) return roomColumn(x - mroom[0], z - mroom[1], false);
         BlockState[] col = new BlockState[TOP];
         Arrays.fill(col, Blocks.AIR.defaultBlockState());
         boolean absurd = area(state, x, z) == AREA_ABSURD;
@@ -1046,7 +1115,7 @@ public class LevelZeroGenerator extends ChunkGenerator {
                 BlockState bottle = bottleAt(state, x, z);
                 if (bottle != null) col[FLOOR_Y + 1] = bottle;   // бутылка стоит в углу вместо плинтуса
             }
-            boolean manilaDoor = red == 0 && area(state, x, z) == AREA_NONE && manilaDoorAt(state, x, z);
+            boolean manilaDoor = false;   // двери в тупиках убраны, Манильная комната теперь отдельная структура
             Direction wallDir = firstWallDir(state, x, z);
             if (wallDir != null && !manilaDoor) {
                 for (int y = FLOOR_Y + 2; y < CEILING_Y; y++) {
