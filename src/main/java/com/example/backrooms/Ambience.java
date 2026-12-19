@@ -31,7 +31,6 @@ public final class Ambience {
     private static final Map<UUID, Long> SPIKE = new HashMap<>();
     private static final Map<UUID, Anomaly> ANOM = new HashMap<>();
     private static final Map<UUID, Long> COOL = new HashMap<>();
-    private static final Map<UUID, Float> HUM = new HashMap<>();
     private static final Map<UUID, UUID> FIG = new HashMap<>();
     private static final Map<UUID, Long> FIG_COOL = new HashMap<>();
 
@@ -73,13 +72,6 @@ public final class Ambience {
 
             if ((t + (id.hashCode() & 15)) % 20 == 0) {
                 BlockPos lamp = nearestLamp(p, 9);
-                // фоновый гул: ровная громкость, у игрока в ушах. В тёмных зонах (ламп рядом нет) медленно затихает
-                float cur = HUM.getOrDefault(id, 0f);
-                cur = lamp != null ? Math.min(1f, cur + 0.15f) : Math.max(0f, cur - 0.07f);
-                HUM.put(id, cur);
-                if (cur > 0.02f) {
-                    to(p, ModSounds.LAMP_HUM, SoundSource.BLOCKS, p.getX(), p.getEyeY(), p.getZ(), 0.45f * cur, 1.0f);
-                }
                 if (lamp != null) {
                     double d = Math.sqrt(lamp.distSqr(p.blockPosition()));
                     if (d <= 5.5 && !SPIKE.containsKey(id) && r.nextInt(90) == 0) {

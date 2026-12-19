@@ -17,6 +17,7 @@ public final class ModSounds {
     public static final SoundEvent GLASS_BREAK = reg("glass_break");
     public static final SoundEvent LIQUID_PAIN_DEATH = reg("liquid_pain_death");
     public static final SoundEvent LAMP_HUM = reg("lamp_hum");
+    public static final SoundEvent LAMP_HUM_LOOP = reg("lamp_hum_loop");
     public static final SoundEvent LAMP_SPIKE = reg("lamp_spike");
     public static final SoundEvent EAR_RING = reg("ear_ring");
     public static final SoundEvent SCRATCH = reg("scratch");

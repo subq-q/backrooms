@@ -41,6 +41,11 @@
       "backrooms:lamp_hum"
     ]
   },
+  "lamp_hum_loop": {
+    "sounds": [
+      "backrooms:lamp_hum_loop"
+    ]
+  },
   "lamp_spike": {
     "sounds": [
       "backrooms:lamp_spike"

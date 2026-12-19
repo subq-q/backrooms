@@ -13,6 +13,9 @@ import net.minecraft.world.level.block.state.BlockState;
 public class BackroomsClient implements ClientModInitializer {
     /** Гидратация в десятых долях; -1 = не показывать. */
     public static volatile int thirst = -1;
+    /** Цель громкости фонового гула: -1 = выключен, 0..1 (в зонах темноты падает к 0). */
+    public static volatile float humTarget = -1f;
+    private static HumSound humInstance;
     private static final net.minecraft.resources.ResourceLocation[] DROP = {
             Backrooms.id("textures/gui/droplet_empty.png"), Backrooms.id("textures/gui/droplet_half.png"),
             Backrooms.id("textures/gui/droplet_full.png")};
@@ -61,6 +64,7 @@ public class BackroomsClient implements ClientModInitializer {
         darkPrev = darkCur;
         redTarget = 0;
         darkTarget = 0;
+        humTarget = -1f;
         if (mc.player != null && mc.level != null && mc.level.dimension() == Backrooms.LEVEL_0) {
             BlockPos p = mc.player.blockPosition();
             BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
@@ -75,6 +79,7 @@ public class BackroomsClient implements ClientModInitializer {
                 }
             }
             if (depth > 0) darkTarget = DARK_ALPHA[depth - 1];
+            if (!Manila.inHub(p.getX(), p.getZ())) humTarget = Math.max(0f, 1f - darkTarget / 184f);
             if (redCeiling) redTarget = 0x40;
             for (int dy = 1; dy <= 4; dy++) {
                 BlockState b = mc.level.getBlockState(m.set(p.getX(), p.getY() - dy, p.getZ()));
@@ -83,6 +88,10 @@ public class BackroomsClient implements ClientModInitializer {
                 else if (b.is(ModBlocks.CARPET_STICKY)) redTarget = Math.max(redTarget, 0x18);
                 break;
             }
+        }
+        if (humTarget >= 0f && mc.player != null && (humInstance == null || !mc.getSoundManager().isActive(humInstance))) {
+            humInstance = new HumSound();
+            mc.getSoundManager().play(humInstance);
         }
         redCur += (redTarget - redCur) * 0.15f;
         darkCur += (darkTarget - darkCur) * 0.08f;
