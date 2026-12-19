@@ -37,6 +37,9 @@ public class ModBlocks {
     public static final Block WALL_MANILA = register("wallpaper_manila", 0, SoundType.WOOD, 1.5f);
     public static final Block FLOOR_MANILA = register("floor_manila", 0, SoundType.WOOD, 1.0f);
     public static final Block CEILING_MANILA = register("ceiling_manila", 0, SoundType.STONE, 1.0f);
+    /** Мерцающая стена: проходима, ведёт на Уровень 1 (и обратно). */
+    public static final Block FLICKER_WALL = registerBlock("flicker_wall", new FlickerWallBlock(
+            BlockBehaviour.Properties.of().noCollission().noOcclusion().strength(-1.0f, 3600000.0f).sound(SoundType.WOOL)));
     /** Дверь Манильной комнаты: неразрушимая, два блока (UPPER). */
     public static final Block MANILA_DOOR = registerBlockOnly("manila_door", new ManilaDoorBlock(
             BlockBehaviour.Properties.of().strength(-1.0f, 3600000.0f).sound(SoundType.WOOD)));

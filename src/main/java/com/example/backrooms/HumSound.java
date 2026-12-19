@@ -15,9 +15,15 @@ public class HumSound extends AbstractTickableSoundInstance {
         super(ModSounds.LAMP_HUM_LOOP, SoundSource.AMBIENT, SoundInstance.createUnseededRandom());
         this.looping = true;
         this.delay = 0;
-        this.volume = 0.0f;
+        this.volume = 0.01f;
         this.relative = true;
         this.attenuation = SoundInstance.Attenuation.NONE;
+    }
+
+    /** Без этого Minecraft вообще не запускает звук, который стартует с нулевой громкостью. */
+    @Override
+    public boolean canStartSilent() {
+        return true;
     }
 
     @Override

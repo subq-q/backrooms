@@ -1,0 +1,22 @@
+{
+  "type": "backrooms:level_1",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "minecraft:the_void",
+      "features": false,
+      "lakes": false,
+      "layers": [
+        {
+          "block": "minecraft:bedrock",
+          "height": 1
+        },
+        {
+          "block": "minecraft:light_gray_concrete",
+          "height": 3
+        }
+      ],
+      "structure_overrides": []
+    }
+  }
+}

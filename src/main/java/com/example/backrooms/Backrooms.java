@@ -37,6 +37,7 @@ import java.util.UUID;
 public class Backrooms implements ModInitializer {
     public static final String MOD_ID = "backrooms";
     public static final ResourceKey<Level> LEVEL_0 = ResourceKey.create(Registries.DIMENSION, id("level_0"));
+    public static final ResourceKey<Level> LEVEL_1 = ResourceKey.create(Registries.DIMENSION, id("level_1"));
 
     public static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
@@ -75,6 +76,10 @@ public class Backrooms implements ModInitializer {
                                             return 1;
                                         })))
                         .then(Commands.literal("fall").executes(ctx -> Noclip.fallAll(ctx.getSource().getServer())))
+                        .then(Commands.literal("level1").executes(ctx -> {
+                            Level1.enter(ctx.getSource().getPlayerOrException());
+                            return 1;
+                        }))
                         .then(Commands.literal("manila").executes(ctx -> {
                             Manila.enterHub(ctx.getSource().getPlayerOrException());
                             return 1;
@@ -85,7 +90,7 @@ public class Backrooms implements ModInitializer {
                         }))
                         .then(Commands.literal("locate")
                                 .then(Commands.argument("type", StringArgumentType.word())
-                                        .suggests((c, b) -> SharedSuggestionProvider.suggest(List.of("arch", "pillars", "cross", "holes", "red", "vast", "absurd", "manila"), b))
+                                        .suggests((c, b) -> SharedSuggestionProvider.suggest(List.of("arch", "pillars", "cross", "holes", "red", "vast", "absurd", "manila", "flicker"), b))
                                         .executes(ctx -> locate(ctx.getSource(), StringArgumentType.getString(ctx, "type"), false))
                                         .then(Commands.literal("tp")
                                                 .executes(ctx -> locate(ctx.getSource(), StringArgumentType.getString(ctx, "type"), true)))))
@@ -216,8 +221,8 @@ public class Backrooms implements ModInitializer {
             source.sendFailure(Component.literal("Level 0 is not loaded"));
             return 0;
         }
-        if (!List.of("arch", "pillars", "cross", "holes", "red", "vast", "absurd", "manila").contains(type)) {
-            source.sendFailure(Component.literal("Types: arch, pillars, cross, holes, red, vast, absurd, manila"));
+        if (!List.of("arch", "pillars", "cross", "holes", "red", "vast", "absurd", "manila", "flicker").contains(type)) {
+            source.sendFailure(Component.literal("Types: arch, pillars, cross, holes, red, vast, absurd, manila, flicker"));
             return 0;
         }
         boolean inside = player.level().dimension() == LEVEL_0;

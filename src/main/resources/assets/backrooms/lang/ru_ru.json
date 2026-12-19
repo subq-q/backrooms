@@ -52,5 +52,6 @@
   "block.backrooms.wall_decay_3": "Износ стены 3",
   "block.backrooms.carpet_decay_3": "Износ ковра 3",
   "block.backrooms.manila_door": "Манильная дверь",
-  "entity.backrooms.figure": "Фигура"
+  "entity.backrooms.figure": "Фигура",
+  "block.backrooms.flicker_wall": "Мерцающая стена"
 }

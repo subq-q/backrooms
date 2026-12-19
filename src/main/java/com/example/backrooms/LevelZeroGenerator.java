@@ -499,6 +499,7 @@ public class LevelZeroGenerator extends ChunkGenerator {
 
     /** Ближайшее место заданного типа по квадратным кольцам вокруг точки, или null. */
     public static int[] locate(RandomState state, String type, int px, int pz, int maxR) {
+        if (type.equals("flicker")) return locateFlicker(state, px, pz, maxR);
         for (int r = 0; r <= maxR; r += 8) {
             for (int d = -r; d <= r; d += 8) {
                 if (matches(state, type, px + d, pz - r)) return new int[]{px + d, pz - r};
@@ -991,6 +992,62 @@ public class LevelZeroGenerator extends ChunkGenerator {
         return col;
     }
 
+    private static final class FlickCache {
+        RandomState state;
+        int cx = Integer.MIN_VALUE, cz;
+        int[] pos;
+    }
+
+    private static final ThreadLocal<FlickCache> FLICK_CACHE = ThreadLocal.withInitial(FlickCache::new);
+
+    /** Позиция мерцающей стены в ячейке 64x64: клетка стены, у которой есть проход; только в обычном лабиринте. */
+    private static int[] flickerPos(RandomState state, int cx, int cz) {
+        FlickCache c = FLICK_CACHE.get();
+        if (c.state == state && c.cx == cx && c.cz == cz) return c.pos;
+        int[] res = null;
+        RandomSource r = random(state, "flickwall", cx, cz);
+        if (r.nextFloat() < 0.20f) {
+            int x = cx * 64 + 4 + r.nextInt(56), z = cz * 64 + 4 + r.nextInt(56);
+            if (!Manila.inHub(x, z) && manilaState(state, x, z) == 0 && area(state, x, z) == AREA_NONE && isWall(state, x, z)
+                    && (!isWall(state, x + 1, z) || !isWall(state, x - 1, z) || !isWall(state, x, z + 1) || !isWall(state, x, z - 1))) {
+                res = new int[]{x, z};
+            }
+        }
+        c.state = state;
+        c.cx = cx;
+        c.cz = cz;
+        c.pos = res;
+        return res;
+    }
+
+    private static boolean flickerWallAt(RandomState state, int x, int z) {
+        int[] p = flickerPos(state, Math.floorDiv(x, 64), Math.floorDiv(z, 64));
+        return p != null && p[0] == x && p[1] == z;
+    }
+
+    /** Ближайшая мерцающая стена: перебор ячеек 64x64 по квадратным кольцам. */
+    private static int[] locateFlicker(RandomState state, int px, int pz, int maxR) {
+        int pcx = Math.floorDiv(px, 64), pcz = Math.floorDiv(pz, 64);
+        for (int k = 0; k <= maxR / 64 + 1; k++) {
+            int[] best = null;
+            double bd = Double.MAX_VALUE;
+            for (int dx = -k; dx <= k; dx++) {
+                for (int dz = -k; dz <= k; dz++) {
+                    if (Math.abs(dx) != k && Math.abs(dz) != k) continue;
+                    int[] p = flickerPos(state, pcx + dx, pcz + dz);
+                    if (p == null) continue;
+                    double d = Math.hypot(p[0] - px, p[1] - pz);
+                    if (d < bd) {
+                        bd = d;
+                        best = p;
+                    }
+                }
+            }
+            if (best != null) return best;
+        }
+        return null;
+    }
+
     private static final int MROOM_CELL = 192;
 
     private static final class RoomCache {
@@ -1090,6 +1147,9 @@ public class LevelZeroGenerator extends ChunkGenerator {
         if (wall) {
             BlockState wb = (red == 2 ? ModBlocks.WALL_RED : arch ? ModBlocks.WALL_PALE : ModBlocks.WALL_CLEAN).defaultBlockState();
             for (int y = FLOOR_Y + 1; y < CEILING_Y; y++) col[y] = wb;
+            if (red == 0 && !arch && flickerWallAt(state, x, z)) {
+                for (int y = FLOOR_Y + 1; y < CEILING_Y; y++) col[y] = ModBlocks.FLICKER_WALL.defaultBlockState();
+            }
             int part = arch ? archInfo(state, x, z) : -1;
             if (part >= 0) applyArch(col, part >> 8, (part & 128) != 0, part & 127, FLOOR_Y);
         } else if (absurd) {

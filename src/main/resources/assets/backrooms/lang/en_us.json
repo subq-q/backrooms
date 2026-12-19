@@ -52,5 +52,6 @@
   "block.backrooms.wall_decay_3": "Wall Decay 3",
   "block.backrooms.carpet_decay_3": "Carpet Decay 3",
   "block.backrooms.manila_door": "Manila Door",
-  "entity.backrooms.figure": "Figure"
+  "entity.backrooms.figure": "Figure",
+  "block.backrooms.flicker_wall": "Flickering Wall"
 }

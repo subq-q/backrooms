@@ -57,7 +57,7 @@ public final class Ambience {
         long t = server.getTickCount();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             UUID id = p.getUUID();
-            if (!Thirst.inBackrooms(p) || !p.isAlive() || p.isSpectator() || Manila.inHub(p)) {
+            if (p.level().dimension() != Backrooms.LEVEL_0 || !p.isAlive() || p.isSpectator() || Manila.inHub(p)) {
                 SPIKE.remove(id);
                 ANOM.remove(id);
                 continue;
