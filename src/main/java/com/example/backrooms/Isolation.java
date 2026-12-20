@@ -99,28 +99,14 @@ public final class Isolation {
         return 1;
     }
 
-    /** Предупреждение при входе в игру с кнопкой отключения эффекта. */
+    /** Предупреждение при входе в игру: окно с кнопками (отключить эффект, шейдеры Solas), не чат. */
     private static void welcome(ServerPlayer p) {
-        MutableComponent msg = Component.literal("[Backrooms] ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);
-        if (enabled) {
-            msg.append(Component.literal("This mod is based on the Backrooms Wikidot canon and includes the Isolation Effect of Level 0: "
-                    + "you cannot meet other players anywhere except the Manila Room. If you want this effect disabled, press ")
-                    .withStyle(ChatFormatting.YELLOW));
-            msg.append(Component.literal("[Disable Isolation Effect]").withStyle(Style.EMPTY.withColor(ChatFormatting.AQUA).withUnderlined(true)
-                    .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/isolation off"))
-                    .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Turns the Isolation Effect off for everyone")))));
-        } else {
-            msg.append(Component.literal("The Isolation Effect of Level 0 is currently disabled. Press ").withStyle(ChatFormatting.YELLOW));
-            msg.append(Component.literal("[Enable Isolation Effect]").withStyle(Style.EMPTY.withColor(ChatFormatting.AQUA).withUnderlined(true)
-                    .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/isolation on"))
-                    .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Turns the Isolation Effect on for everyone")))));
-            msg.append(Component.literal(" to turn it back on.").withStyle(ChatFormatting.YELLOW));
-        }
-        p.sendSystemMessage(msg);
+        net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p, new WarningPayload(enabled));
     }
 
     public static void init() {
         load();
+        net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C().register(WarningPayload.TYPE, WarningPayload.CODEC);
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, env) ->
                 dispatcher.register(Commands.literal("isolation")
                         .then(Commands.literal("on").executes(ctx -> toggle(ctx.getSource(), true)))

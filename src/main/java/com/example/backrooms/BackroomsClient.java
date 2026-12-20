@@ -27,6 +27,8 @@ public class BackroomsClient implements ClientModInitializer {
     public void onInitializeClient() {
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(ThirstPayload.TYPE,
                 (payload, context) -> thirst = payload.tenths());
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(WarningPayload.TYPE,
+                (payload, context) -> Minecraft.getInstance().setScreen(new WarningScreen(payload.enabled())));
         // накладки износа имеют прозрачные участки
         for (Block block : ModBlocks.WALL_DECAY) BlockRenderLayerMap.INSTANCE.putBlock(block, RenderType.cutout());
         for (Block block : ModBlocks.CARPET_DECAY) BlockRenderLayerMap.INSTANCE.putBlock(block, RenderType.cutout());
