@@ -2,7 +2,7 @@ plugins {
     id 'fabric-loom' version '1.9.2'
 }
 
-version = '0.21.0'
+version = '0.21.1'
 group = 'com.example'
 
 dependencies {

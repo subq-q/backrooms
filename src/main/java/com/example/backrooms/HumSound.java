@@ -36,6 +36,6 @@ public class HumSound extends AbstractTickableSoundInstance {
         }
         float goal = MAX * target;
         if (this.volume < goal) this.volume = Math.min(goal, this.volume + MAX / 100f);
-        else this.volume = Math.max(goal, this.volume - MAX / 240f);
+        else this.volume = Math.max(goal, this.volume - MAX / 96f);
     }
 }
