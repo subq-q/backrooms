@@ -90,7 +90,7 @@ public class Backrooms implements ModInitializer {
                         }))
                         .then(Commands.literal("locate")
                                 .then(Commands.argument("type", StringArgumentType.word())
-                                        .suggests((c, b) -> SharedSuggestionProvider.suggest(List.of("arch", "pillars", "cross", "holes", "red", "vast", "absurd", "manila", "flicker"), b))
+                                        .suggests((c, b) -> SharedSuggestionProvider.suggest(List.of("arch", "pillars", "cross", "holes", "red", "vast", "absurd", "manila", "flicker", "exit"), b))
                                         .executes(ctx -> locate(ctx.getSource(), StringArgumentType.getString(ctx, "type"), false))
                                         .then(Commands.literal("tp")
                                                 .executes(ctx -> locate(ctx.getSource(), StringArgumentType.getString(ctx, "type"), true)))))
@@ -221,8 +221,8 @@ public class Backrooms implements ModInitializer {
             source.sendFailure(Component.literal("Level 0 is not loaded"));
             return 0;
         }
-        if (!List.of("arch", "pillars", "cross", "holes", "red", "vast", "absurd", "manila", "flicker").contains(type)) {
-            source.sendFailure(Component.literal("Types: arch, pillars, cross, holes, red, vast, absurd, manila, flicker"));
+        if (!List.of("arch", "pillars", "cross", "holes", "red", "vast", "absurd", "manila", "flicker", "exit").contains(type)) {
+            source.sendFailure(Component.literal("Types: arch, pillars, cross, holes, red, vast, absurd, manila, flicker, exit"));
             return 0;
         }
         boolean inside = player.level().dimension() == LEVEL_0;

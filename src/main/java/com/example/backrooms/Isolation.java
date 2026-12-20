@@ -274,6 +274,7 @@ public final class Isolation {
                 z = (int) Math.floor(a[1] + Math.sin(ang) * dist);
                 if (minDist(others, x, z) < MIN_ENTRY) continue;
             }
+            if (!LevelZeroGenerator.safeSpawn(rs, x, z)) continue;
             level.getChunk(x >> 4, z >> 4);
             int y = LevelZeroGenerator.floorAt(rs, x, z) + 1;
             BlockPos p = new BlockPos(x, y, z);

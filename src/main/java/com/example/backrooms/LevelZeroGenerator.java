@@ -499,7 +499,7 @@ public class LevelZeroGenerator extends ChunkGenerator {
 
     /** Ближайшее место заданного типа по квадратным кольцам вокруг точки, или null. */
     public static int[] locate(RandomState state, String type, int px, int pz, int maxR) {
-        if (type.equals("flicker")) return locateFlicker(state, px, pz, maxR);
+        if (type.equals("flicker") || type.equals("exit")) return locateFlicker(state, px, pz, maxR);
         for (int r = 0; r <= maxR; r += 8) {
             for (int d = -r; d <= r; d += 8) {
                 if (matches(state, type, px + d, pz - r)) return new int[]{px + d, pz - r};
@@ -884,7 +884,7 @@ public class LevelZeroGenerator extends ChunkGenerator {
             for (int dz = -1; dz <= 1; dz++) {
                 int gx = gx0 + dx, gz = gz0 + dz;
                 RandomSource r = random(state, "stain", gx, gz);
-                if (r.nextFloat() >= 0.28f) continue;
+                if (r.nextFloat() >= 0.56f) continue;
                 int px = gx * 48 + 2 + r.nextInt(44), pz = gz * 48 + 2 + r.nextInt(44);
                 int roll = r.nextInt(100);
                 // миндальная 32, соль 23, солоноватая 23, формалин 10, ДНК 8, боль 4
@@ -1006,11 +1006,14 @@ public class LevelZeroGenerator extends ChunkGenerator {
         if (c.state == state && c.cx == cx && c.cz == cz) return c.pos;
         int[] res = null;
         RandomSource r = random(state, "flickwall", cx, cz);
-        if (r.nextFloat() < 0.20f) {
+        if (r.nextFloat() < 0.24f) {
             int x = cx * 64 + 4 + r.nextInt(56), z = cz * 64 + 4 + r.nextInt(56);
             if (!Manila.inHub(x, z) && manilaState(state, x, z) == 0 && area(state, x, z) == AREA_NONE && isWall(state, x, z)
                     && (!isWall(state, x + 1, z) || !isWall(state, x - 1, z) || !isWall(state, x, z + 1) || !isWall(state, x, z - 1))) {
-                res = new int[]{x, z};
+                int sx = (isWall(state, x + 1, z) ? 1 : 0) + (isWall(state, x - 1, z) ? 1 : 0);
+                int sz = (isWall(state, x, z + 1) ? 1 : 0) + (isWall(state, x, z - 1) ? 1 : 0);
+                int axis = sx == 0 && sz == 0 ? 2 : sx >= sz ? 0 : 1;   // 0 = стена идёт вдоль X, 1 = вдоль Z, 2 = одиночный блок
+                res = new int[]{x, z, axis};
             }
         }
         c.state = state;
@@ -1022,7 +1025,44 @@ public class LevelZeroGenerator extends ChunkGenerator {
 
     private static boolean flickerWallAt(RandomState state, int x, int z) {
         int[] p = flickerPos(state, Math.floorDiv(x, 64), Math.floorDiv(z, 64));
-        return p != null && p[0] == x && p[1] == z;
+        if (p == null) return false;
+        int dx = x - p[0], dz = z - p[1];
+        if (dx == 0 && dz == 0) return true;
+        if (Math.abs(dx) > 3 || Math.abs(dz) > 3 || p[2] == 2) return false;
+        if ((p[2] == 0 && dz != 0) || (p[2] == 1 && dx != 0)) return false;
+        // участок стены длиной до 7 клеток: все клетки между якорем и этой должны быть сплошной стеной обычного лабиринта
+        int n = Math.max(Math.abs(dx), Math.abs(dz));
+        int stx = Integer.signum(dx), stz = Integer.signum(dz);
+        for (int i = 1; i <= n; i++) {
+            int cx = p[0] + stx * i, cz = p[1] + stz * i;
+            if (Manila.inHub(cx, cz) || manilaState(state, cx, cz) != 0 || area(state, cx, cz) != AREA_NONE || !isWall(state, cx, cz)) return false;
+        }
+        return true;
+    }
+
+    /** Можно ли появиться здесь при входе: не в арке, ямах, красной комнате, темноте, абсурде и не рядом с выходом или Манильной комнатой. */
+    public static boolean safeSpawn(RandomState state, int x, int z) {
+        for (int dx = -12; dx <= 12; dx += 12) {
+            for (int dz = -12; dz <= 12; dz += 12) {
+                int a = area(state, x + dx, z + dz);
+                if (a == AREA_ARCH || a == AREA_HOLE || a == AREA_RED_HALO || a == AREA_RED_CORE || a == AREA_BLACK || a == AREA_ABSURD) return false;
+            }
+        }
+        int fcx = Math.floorDiv(x, 64), fcz = Math.floorDiv(z, 64);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                int[] f = flickerPos(state, fcx + dx, fcz + dz);
+                if (f != null && Math.hypot(f[0] - x, f[1] - z) < 64) return false;
+            }
+        }
+        int mcx = Math.floorDiv(x, MROOM_CELL), mcz = Math.floorDiv(z, MROOM_CELL);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                int[] m = manilaRoomInCell(state, mcx + dx, mcz + dz);
+                if (m != null && Math.hypot(m[0] + 8 - x, m[1] + 8 - z) < 64) return false;
+            }
+        }
+        return true;
     }
 
     /** Ближайшая мерцающая стена: перебор ячеек 64x64 по квадратным кольцам. */

@@ -31,6 +31,8 @@ public final class Ambience {
     private static final Map<UUID, Long> SPIKE = new HashMap<>();
     private static final Map<UUID, Anomaly> ANOM = new HashMap<>();
     private static final Map<UUID, Long> COOL = new HashMap<>();
+    /** Когда игрок вошёл в Уровень 0: первые 30 секунд аномалий и фигур нет. */
+    private static final Map<UUID, Long> ENTER = new HashMap<>();
     private static final Map<UUID, UUID> FIG = new HashMap<>();
     private static final Map<UUID, Long> FIG_COOL = new HashMap<>();
 
@@ -60,9 +62,11 @@ public final class Ambience {
             if (p.level().dimension() != Backrooms.LEVEL_0 || !p.isAlive() || p.isSpectator() || Manila.inHub(p)) {
                 SPIKE.remove(id);
                 ANOM.remove(id);
+                ENTER.remove(id);
                 continue;
             }
             RandomSource r = p.getRandom();
+            long since = t - ENTER.computeIfAbsent(id, k -> t);
 
             Long due = SPIKE.get(id);
             if (due != null && t >= due) {
@@ -74,7 +78,7 @@ public final class Ambience {
                 BlockPos lamp = nearestLamp(p, 9);
                 if (lamp != null) {
                     double d = Math.sqrt(lamp.distSqr(p.blockPosition()));
-                    if (d <= 5.5 && !SPIKE.containsKey(id) && r.nextInt(90) == 0) {
+                    if (d <= 5.5 && !SPIKE.containsKey(id) && r.nextInt(360) == 0) {
                         to(p, ModSounds.LAMP_SPIKE, SoundSource.BLOCKS, lamp.getX() + 0.5, lamp.getY() + 0.5, lamp.getZ() + 0.5, 1.4f, 1.0f);
                         SPIKE.put(id, t + 16);
                     }
@@ -89,7 +93,7 @@ public final class Ambience {
                     has = e != null && e.isAlive();
                     if (!has) FIG.remove(id);
                 }
-                if (!has && t >= FIG_COOL.getOrDefault(id, 1200L) && r.nextInt(45) == 0) {
+                if (!has && since >= 600 && t >= FIG_COOL.getOrDefault(id, 1200L) && r.nextInt(45) == 0) {
                     if (spawnFigure(p)) FIG_COOL.put(id, t + 2400L + r.nextInt(3600));
                 }
             }
@@ -102,7 +106,7 @@ public final class Ambience {
                     an.next = t + (an.kind == 0 ? 140 + r.nextInt(60) : an.kind == 1 ? 100 + r.nextInt(60) : 230 + r.nextInt(80));
                     if (an.left <= 0) ANOM.remove(id);
                 }
-            } else if (t % 20 == 0 && t >= COOL.getOrDefault(id, 0L) && r.nextInt(40) == 0) {
+            } else if (t % 20 == 0 && since >= 600 && t >= COOL.getOrDefault(id, 0L) && r.nextInt(40) == 0) {
                 Anomaly a = new Anomaly();
                 int roll = r.nextInt(100);
                 a.kind = roll < 40 ? 0 : roll < 75 ? 1 : 2;
